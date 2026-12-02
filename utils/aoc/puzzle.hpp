@@ -55,7 +55,8 @@ namespace aoc {
             const bool ok{answer == expected};
             std::cout << part << ": " << answer;
             if (ok) {
-                std::cout << " [ok, " << elapsed.count() << " ms]\n";
+                //std::cout << " [ok, " << elapsed.count() << " ms]\n";
+                std::cout << " [ok, " << std::format("{:.9f}", elapsed.count()) << " ms]\n";
             } else {
                 std::cout << " [wrong, expected " << expected << "]\n";
             }
