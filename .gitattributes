@@ -1,0 +1,4 @@
+# (C) A.Voß, a.voss@fh-aachen.de, info@codebasedlearning.dev
+
+# test inputs with Windows line endings on purpose - git must not convert their \r\n
+aoc/tests/data/*_messy.txt -text

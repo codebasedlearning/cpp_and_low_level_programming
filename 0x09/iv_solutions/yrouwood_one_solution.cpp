@@ -50,6 +50,20 @@ double heron_global(const double x) {
     return 0.5 * (x + global_a / x);
 }
 
+/*
+ * The area below `f` between `a` and `b`, with the trapezoidal rule and `n` steps. `f` is a `std::function`: it
+ * takes a `double` and returns one - what exactly it is, `integrate` does not care.
+ * - !![#std-function]
+ */
+double integrate(const function<double(double)>& f, const double a, const double b, const int n) {
+    const double h{(b - a) / n};
+    double sum{(f(a) + f(b)) / 2.0};
+    for (int i{1}; i < n; ++i) {
+        sum += f(a + i * h);
+    }
+    return sum * h;
+}
+
 int main() {
     constexpr double eps{1e-10};
 
@@ -97,6 +111,10 @@ int main() {
     // built for every call of `approx_function` - no allocation, the lambda is 8 bytes and fits into it - and every
     // step goes through its invoker. The difference is smaller than in the session: every step of Heron's method has a
     // division, which takes longer than a call. The more work in the function, the less it matters how it is called.
+
+    const double k{3.0};
+    cout << "x^3: " << integrate([](const double x) { return x * x * x; }, 0.0, 1.0, 1000) << '\n';
+    cout << "k*x: " << integrate([k](const double x) { return k * x; }, 0.0, 1.0, 1000) << '\n';
 
     return EXIT_SUCCESS;
 }

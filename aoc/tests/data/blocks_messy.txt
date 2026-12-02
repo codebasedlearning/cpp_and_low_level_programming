@@ -1,0 +1,16 @@
+
+
+alpha beta gamma
+delta epsilon
+zeta
+
+ 	
+
+1 2 3
+40 50 60
+-7 800 9000
+
+
+1000
+2000
+3000

@@ -5,10 +5,6 @@
 ## How to work on the tasks
 
 - Work in a project of your own, outside this repository, as before - one `add_executable` per task.
-- Some tasks look at what the compiler makes of a lambda, or at the machine code: C++ Insights (cppinsights.io),
-  Compiler Explorer (godbolt.org) and `nm`.
-- Measure as Release, count allocations as Debug - copy `stopwatch.hpp` and `heap_watch.hpp` from `utils/cbl` into your
-  project where a task needs them.
 - When you are done, compare your solution with the one in `iv_solutions` (once available), and ask an LLM of your
   choice (ChatGPT, Claude, ...) to review it - paste the task and your code. What does it criticize, and is it right?
   Check its claims before you believe them. If asked, post on Slido what you have learned.
@@ -29,10 +25,7 @@ Extension:
 
 - Capture `z` by copy instead. What does the compiler say? Make it compile with `mutable` - and what is `z` after the
   call now?
-- Write the class of the second lambda by hand: two data members and an `operator()`. Paste your lambda into C++
-  Insights and compare.
-- Store the second lambda in a `std::function<bool(int)>`. What is `sizeof` of the `std::function` - and does it
-  allocate? Count with `heap_watch`, as Debug.
+- Store the second lambda in a `std::function<bool(int)>` and call it.
 
 <hr>
 
@@ -45,15 +38,11 @@ Function pointers and `std::function`:
 - Write a function `q` that returns `x / y` - as a `double`, without an integer division.
 - Initialize a variable of type `quotient_function` with `q`, and call `q` through it.
 - Do the same with a `std::function`.
-- Print `sizeof` of both, and the address of `q`, of a global variable, of a local variable, and of a block on the heap.
-  Which two are close to each other?
 
 Extension:
 
 - A calculator: a `std::array` of four function pointers for `+`, `-`, `*` and `/` on `double`s. Read a line like
   `3 * 4` from the console, pick the function by the position of the operator in `"+-*/"`, and call it.
-- Paste the part that picks and calls into Compiler Explorer. Find the indirect call. What happens with `-O2` when the
-  operator is a constant?
 
 <hr>
 
@@ -74,6 +63,7 @@ Extension:
 
 - Compute the square roots of 1 to 1,000,000 with each version, and measure each as Release with `stopwatch`. Predict
   the order first. Explain what you see.
+- Implement the __trapezoidal rule__ and estimate the area of `x^3` in `[0,1.0]` with 1000 steps.
 
 <hr>
 
@@ -97,7 +87,7 @@ Extension:
 ### 👉 Task 'Silver Lake'
 
 `qsort` against `std::sort`. Fill a `vector` with a million random `int`s (`std::mt19937` and a
-`std::uniform_int_distribution`), and sort a fresh copy of it five times:
+`std::uniform_int_distribution`, figure out how), and sort a fresh copy of it five times:
 
 - `std::qsort`, with a comparison function on two `const void*`.
 - `std::sort`, with a pointer to a function `bool less_than(int a, int b)`.
@@ -107,11 +97,6 @@ Extension:
 - Predict the order of the five, then measure each with `stopwatch`, as Release. Explain what you see.
 - How many comparisons does `std::sort` make for a million numbers? Count them with a lambda that captures a counter by
   reference. And `qsort`?
-
-Extension:
-
-- Build as Debug and run `nm -C` on your object file (unit 0x04). How many versions of the sort function of your library
-  do you find, and for which comparisons?
 
 <hr>
 
@@ -126,8 +111,7 @@ auto make_counter() {
 }
 ```
 
-- Predict what `c()` returns when you call it three times, for `const auto c = make_counter();`. Then run it - as Debug
-  and as Release, with gcc and with clang if you can. Read the warnings.
+- Predict what `c()` returns when you call it three times, for `const auto c = make_counter();`. Then run it. Read the warnings.
 - Fix `make_counter` - with an init-capture and `mutable`. Put five counters into a `std::vector<std::function<int()>>`,
   and show that each of them counts on its own.
 
@@ -146,8 +130,7 @@ private:
 - Put two sensors into a `std::vector<sensor>`, and the readers of both into a `std::vector<std::function<double()>>`.
   Call the readers.
 - Add a third sensor with `emplace_back`, and call the first two readers again. Predict first. Then print the addresses
-  the readers refer to and the addresses of the sensors. If your toolchain has AddressSanitizer (unit 0x05), build with
-  it and read the report.
+  the readers refer to and the addresses of the sensors. 
 - Fix it in three ways: with `reserve`, with a `std::vector<std::unique_ptr<sensor>>`, and with a reader that does not
   need `this`. What does each fix cost, and what does it promise?
 
@@ -174,7 +157,6 @@ Two answers to the question "What is a lambda in C++, and what does it cost?", a
 > lambda as a template parameter rather than as a `std::function`.
 
 - Go through both answers statement by statement: which ones are right, which are wrong?
-- Check them: `sizeof`, `heap_watch`, and the machine code of a call through a `std::function`.
 - If you have an LLM at hand, ask it the same question. Does it make one of these mistakes?
 
 Our results: [answers](../docs/answers.md#ai-0x09).
@@ -193,24 +175,12 @@ Our results: [answers](../docs/answers.md#ai-0x09).
 
 Answers: [comprehension check 0x09](../docs/answers.md#check-0x09).
 
-- I can say where the code of a function is, what a function pointer holds, and what a call through it looks like in the
-  machine.
-- I can write the type of a function pointer - as a variable, a parameter and a return type, with and without `using` -
-  and use a table of them.
-- I can explain how `qsort` gets its comparison, and what that costs.
-- I can write the class behind a lambda by hand, and read what C++ Insights shows for it.
-- I can predict `sizeof` of a lambda from its captures.
 - I can explain where a captured copy lives, and what a captured reference holds.
 - I can explain why a `mutable` lambda keeps its state, and what a copy of it does.
-- I know that every lambda has its own type - and why that makes `std::sort` with a lambda fast.
 - I can explain which lambdas convert to a function pointer, and why the others cannot.
-- I can compare a template parameter, a function pointer and a `std::function` as a parameter: machine code, size,
-  allocations, speed.
-- I can explain what a `std::function` stores, when it allocates, and what happens when it is empty.
-- I can explain why a lambda that captured a reference or `this` can dangle - and three ways to prevent it.
-- I can move a `unique_ptr` into a lambda, and say what that does to the lambda.
-- I can use the everyday algorithms with lambdas, and I know the traps of `accumulate` and `remove_if`.
+- I can explain why a lambda that captured a reference or `this` can dangle.
+- I can use the everyday algorithms with lambdas.
 - I can write generic lambdas, init-captures, an immediately invoked lambda and a recursive lambda.
-- I know what `[=]` captures in a member function, and the difference between `[this]` and `[*this]`.
+- I know what `[=]` captures in a member function.
 - I can write a list of callbacks with `std::function` - and say why a widget that registers `[this]` must not be copied
   or moved.

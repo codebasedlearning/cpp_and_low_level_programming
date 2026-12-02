@@ -19,7 +19,6 @@
 #include <memory>
 #include <functional>
 #include <utility>                          // for move
-#include <version>
 #include <cstdlib>
 #include <cbl/printing.hpp>
 #include <cbl/heap_watch.hpp>
@@ -31,50 +30,6 @@ using std::cout, std::vector, std::function, std::unique_ptr, std::make_unique;
 
 namespace {
 
-    /* --- `make_multiplier` ---
-     * Returns a lambda - by value, as any other object. `auto` is the only way to write the return type. The lambda
-     * holds a copy of `factor`: when the function is gone, the copy is still there, inside the returned object.
-     */
-    auto make_multiplier(const int factor) {
-        return [factor](const int x) { return x * factor; };
-    }
-
-    /* --- `return_a_lambda` ---
-     * `times3` is an object of the lambda's class, 4 bytes: its copy of `factor`. `times5` is a second object of the
-     * same class - both lambdas come from the same lambda expression - with another copy.
-     */
-    void return_a_lambda() {
-        print_function_header();
-
-        const auto times3 = make_multiplier(3);
-        const auto times5 = make_multiplier(5);
-        cout << " 1| times3(7)=" << times3(7) << ", times5(7)=" << times5(7) << ", sizeof(times3)=" << sizeof(times3)
-             << '\n';
-    }
-
-    /* --- `make_dangling_multiplier` ---
-     * The same with `[&factor]`: the lambda holds the address of the parameter `factor` - a place in the frame of
-     * `make_dangling_multiplier`. The frame is gone when the function returns, and the address in the lambda points to
-     * whatever the next call puts there. The pointer version of this bug was in unit 0x05 - the same bug, but hidden
-     * in a `&` between two brackets.
-     * clang warns: "address of stack memory associated with parameter 'factor' returned". gcc says nothing here -
-     * with `-O2` and `-Wall`, it warns where the lambda is called: "'factor' is used uninitialized".
-     * - !![#dangling-pointer]
-     */
-    // auto make_dangling_multiplier(const int factor) {
-    //     return [&factor](const int x) { return x * factor; };
-    // }
-
-    /* --- `return_a_dangling_lambda` --- Remove the `//`s here and above. */
-    void return_a_dangling_lambda() {
-        print_function_header();
-
-        // const auto times3 = make_dangling_multiplier(3);
-        // cout << " 1| times3(7)=" << times3(7) << '\n';     // undefined behavior: `factor` is gone
-        cout << " 2| a lambda that captured a reference must not outlive what it refers to\n";
-
-        /* -- .Q&A -- !![Remove the `//`s: what do gcc and clang print, as Debug and as Release?](#a-906) */
-    }
 
     /* --- `counter` ---
      * An object that hands out a callback: `on_click` returns a lambda that counts the clicks of this very counter.
@@ -196,8 +151,6 @@ namespace {
 
 /* --- `main` --- */
 int main() {
-    return_a_lambda();
-    return_a_dangling_lambda();
     capture_this();
     move_into_a_lambda();
     capture_a_big_vector();

@@ -15,6 +15,7 @@ add_executable(study_streams_and_files iii_follow_up/study_streams_and_files.cpp
 add_executable(study_bits_and_masks iii_follow_up/study_bits_and_masks_operators.cpp)
 add_executable(study_pointer_operators iii_follow_up/study_pointer_operators.cpp)
 add_executable(tinker_points_in_a_box iii_follow_up/tinker_points_in_a_box.cpp)
+add_executable(tinker_ieee iii_follow_up/tinker_ieee.cpp)
 
 add_executable(heartland_one_solution iv_solutions/heartland_one_solution.cpp)
 add_executable(deerwoods_one_solution iv_solutions/deerwoods_one_solution.cpp)

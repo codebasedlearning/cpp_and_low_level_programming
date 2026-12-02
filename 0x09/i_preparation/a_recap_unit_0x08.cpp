@@ -94,24 +94,10 @@ namespace {
 }
 
 /* --- A table of addresses ---
- * Three times now, a program picked code from a table of addresses. The `switch` over an enum (unit 0x07): a table
+ * Three times now, a program picked code from a table of addresses. The `switch` over an enum: a table
  * that belongs to the function, indexed by a number. The vtable (unit 0x08): a table that belongs to the class, found
  * through the object. In both, the compiler made the table, and the addresses in it are addresses of code - functions
  * and branches live in memory, like everything else.
- */
-
-/* --- Toolbox ---
- * What you can use by now to look at the machine:
- * - Debug (`-O0`) vs. Release (`-O2`).
- * - The debugger: breakpoints, the memory view, stepping and the call stack.
- * - `sizeof`, `alignof`, `offsetof` and printed addresses.
- * - `stopwatch` - measure, as Release, instead of guessing.
- * - `heap_watch` and `heap_log` - count allocations, as Debug.
- * - `nm`, `nm -C` and `c++filt` - which functions are in which object file, and under which name.
- * - `g++ -S` and Compiler Explorer (godbolt.org) - the machine code, x86-64 and ARM64.
- * - C++ Insights (cppinsights.io) - the code the way the compiler reads it.
- * - The class layout: clang's `-Xclang -fdump-record-layouts` and `-fdump-vtable-layouts`, gcc's `-fdump-lang-class`.
- * - AddressSanitizer (`-fsanitize=address`), where the toolchain has it.
  */
 
 /* --- Teaser ---

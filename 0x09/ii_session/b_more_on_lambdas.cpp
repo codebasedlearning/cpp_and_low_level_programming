@@ -17,8 +17,6 @@
 #include <string>
 #include <vector>
 #include <functional>
-#include <utility>
-#include <version>
 #include <cstdlib>
 #include <cbl/printing.hpp>
 
@@ -28,6 +26,82 @@ using std::cout, std::string, std::vector, std::function;
 /* ---- Content ---- */
 
 namespace {
+
+    /* --- `capture_and_mutable` ---
+     * `[=]` captures by copy, `[&]` by reference - every variable the body uses, and only those
+     * - !![#capture]
+     *
+     * `[count = 0]` creates a member `count` with the value 0 - an init-capture, for a member that is not a copy of a
+     * variable. `mutable` allows `operator()` to change it: every call counts up, and the value stays in the object
+     * from one call to the next - a function with a memory, and it is 4 bytes.
+     * `copy` is a copy of the object - and of its `count`. From then on, there are two counters.
+     *
+     * Also possible, refs as init, and move: &hits = counter, text = std::move(text)
+     */
+    void capture_and_mutable() {
+        print_function_header();
+
+        const int factor{3};
+        int count{0};
+        const auto by_ref = [&](const int x) { count += x; };
+        const auto mixed = [=, &count](const int x) { count += x * factor; };
+        by_ref(2);                          // -> count=2
+        mixed(5);                           // -> count=2+3*5
+        cout << " 1| count=" << count << '\n';
+
+        const auto by_copy = [=](const int x) { return x * factor; };
+        cout << " 2| by_copy(2)=" << by_copy(2) << '\n';
+
+        // auto mut1 = [=, n=1](const int x) { n=11; };         // does not compile as n is const
+        auto mut2 = [=, n=2](const int x) mutable { n=12; };    // compiles because of `mutable`
+        mut2(2);
+        const auto mut3 = [=, n=3](const int x) mutable { n=13; };  // compiles, but this not: a mutable operator()
+        // mut3(3);                                                 // cannot be called on a const closure
+
+        // why `mutable`?
+        auto next = [count = 0]() mutable { return ++count; };
+        next();
+        next();
+        auto copy = next;
+        copy();
+        cout << " 3| next:" << next() << ", copy:" << copy() << '\n';
+    }
+
+    /* --- `make_multiplier` ---
+     * Returns a lambda - by value, as any other object. `auto` is the only way to write the return type. The lambda
+     * holds a copy of `factor`: when the function is gone, the copy is still there, inside the returned object.
+     */
+    auto make_multiplier(const int factor) {
+        return [factor](const int x) { return x * factor; };
+    }
+
+    /* --- `return_a_lambda` ---
+     * `times3` is an object of the lambda's class, 4 bytes: its copy of `factor`. `times5` is a second object of the
+     * same class - both lambdas come from the same lambda expression - with another copy.
+     *
+     * The same with `[&factor]`: the lambda holds the address of the parameter `factor` - a place in the frame of
+     * `make_dangling_multiplier`. The frame is gone when the function returns, and the address in the lambda points to
+     * whatever the next call puts there. The pointer version of this bug was in unit 0x05 - the same bug, but hidden
+     * in a `&` between two brackets.
+     * clang warns: "address of stack memory associated with parameter 'factor' returned". gcc says nothing here -
+     * with `-O2` and `-Wall`, it warns where the lambda is called: "'factor' is used uninitialized".
+     * - !![#dangling-pointer]
+     */
+    void return_a_lambda() {
+        print_function_header();
+
+        const auto times3 = make_multiplier(3);
+        const auto times5 = make_multiplier(5);
+        cout << " 1| times3(7)=" << times3(7) << ", times5(7)=" << times5(7) << ", sizeof(times3)=" << sizeof(times3)
+             << '\n';
+
+        // auto make_dangling_multiplier(const int factor) {
+        //     return [&factor](const int x) { return x * factor; };
+        //
+        // const auto times3 = make_dangling_multiplier(3);
+        // undefined behavior for `times3(7)` as `factor` is gone, so a lambda that captured a reference
+        // must not outlive what it refers to
+    }
 
     /* --- `choose_the_return_type` ---
      * Without `->`, all `return` statements must agree on the type: `return 0;` and `return n / 2.0;` would be `int`
@@ -39,9 +113,8 @@ namespace {
         print_function_header();
 
         const auto half = [](const int n) -> double {
-            if (n < 0) {
+            if (n < 0)
                 return 0;
-            }
             return n / 2.0;
         };
         cout << " 1| half(-4)=" << half(-4) << ", half(5)=" << half(5) << '\n';
@@ -52,9 +125,9 @@ namespace {
     }
 
     /* --- `write_a_generic_lambda` ---
-     * `auto` as a parameter type makes `operator()` a template (see the preparation, in C++ Insights): `less` compares
-     * two `int`s, two `string`s, whatever has a `<`. When the body needs the type - for the element type of a vector,
-     * say - C++20 allows a template parameter list after the `[]`.
+     * `auto` as a parameter type makes `operator()` a template: `less` compares two `int`s, two `string`s,
+     * whatever has a `<`. When the body needs the type - for the element type of a vector, say - C++20 allows
+     * a template parameter list after the `[]`.
      */
     void write_a_generic_lambda() {
         print_function_header();
@@ -69,46 +142,7 @@ namespace {
              << '\n';
     }
 
-    /* --- `use_init_captures` ---
-     * An init-capture is `name = expression`: a member with that name, initialized with that value - not necessarily a
-     * variable from outside. `[&hits = counter]` is a reference with another name. `[text = std::move(text)]` moves
-     * (see the session).
-     */
-    void use_init_captures() {
-        print_function_header();
-
-        int counter{0};
-        string text{"moved into the lambda"};
-        auto count_and_tell = [total = 0, &hits = counter, text = std::move(text)]() mutable {
-            ++total;
-            ++hits;
-            return text + ", call " + std::to_string(total);
-        };
-        cout << " 1| " << count_and_tell() << '\n';
-        cout << " 2| " << count_and_tell() << ", counter=" << counter << ", text is empty: " << text.empty() << '\n';
-    }
-
-    /* --- `capture_by_default` ---
-     * `[=]` captures by copy, `[&]` by reference - every variable the body uses, and only those. Short, and it hides
-     * what the lambda depends on: a `[&]` lambda that is stored somewhere dangles as soon as one of its variables is
-     * gone, and nobody sees which. Mixed forms name the exceptions: `[=, &count]`, `[&, factor]`.
-     * Prefer the list - `[factor, &count]` says it all.
-     * - !![#capture]
-     */
-    void capture_by_default() {
-        print_function_header();
-
-        const int factor{3};
-        int count{0};
-        const auto by_copy = [=](const int x) { return x * factor; };
-        const auto by_reference = [&](const int x) { count += x; };
-        const auto mixed = [=, &count](const int x) { count += x * factor; };
-        by_reference(2);
-        mixed(2);
-        cout << " 1| by_copy(2)=" << by_copy(2) << ", count=" << count << '\n';
-    }
-
-    /* --- `tracer` ---
+    /* --- `number` and `this` ---
      * From the old course: a class that reports its copies, and three member functions with a lambda each.
      * - `set_by_reference`: `[&]` - in a member function, that includes `this`; `n_` is `this->n_`.
      * - `set_in_a_copy`: `[*this]` - a copy of the whole object inside the lambda (C++17). The copy is `const`, as
@@ -117,23 +151,11 @@ namespace {
      * `[=]` in a member function captures `this`, too - the pointer, not a copy of the members. That surprises people,
      * so C++20 deprecated it: write `[=, this]` or `[*this]`, whichever you mean.
      */
-    class tracer {
+    class number {
     public:
-        tracer() = default;
-        tracer(const tracer& other) : n_{other.n_} { cout << " a|   copied\n"; }
-        tracer& operator=(const tracer&) = default;
-
-        void set_by_reference() {
-            [&] { n_ = 11; }();
-        }
-
-        void set_in_a_copy() {
-            [*this]() mutable { n_ = 22; }();
-        }
-
-        void set_through_this() {
-            [this] { n_ = 33; }();
-        }
+        void set_by_reference() { [&] { n_ = 11; }(); }
+        void set_in_a_copy() { [*this]() mutable { n_ = 22; }(); }
+        void set_through_this() { [this] { n_ = 33; }(); }
 
         int n() const { return n_; }
 
@@ -145,36 +167,13 @@ namespace {
     void capture_this_or_a_copy() {
         print_function_header();
 
-        tracer t;
-        t.set_by_reference();
-        cout << " 1| after [&]:     n=" << t.n() << '\n';
-        t.set_in_a_copy();
-        cout << " 2| after [*this]: n=" << t.n() << " - the copy was changed\n";
-        t.set_through_this();
-        cout << " 3| after [this]:  n=" << t.n() << '\n';
-    }
-
-    /* --- `initialize_a_const` ---
-     * A value that takes a few lines to work out - with `if`s, early returns - and should be `const` afterwards: write
-     * the lines into a lambda and call it right away, `[&] { ... }()`. It runs once, and the result initializes the
-     * `const`. `[&]` is fine here, for once: the lambda is gone at the `;` of the same statement. (From the old course;
-     * elsewhere this is known as an IIFE, an immediately invoked function expression.)
-     */
-    void initialize_a_const() {
-        print_function_header();
-
-        const int signal{65};
-        const bool logged_in{true};
-        const string status{[&] {
-            if (!logged_in) {
-                return "not logged in";
-            }
-            if (signal < 80) {
-                return "poor connection";
-            }
-            return "connected";
-        }()};
-        cout << " 1| status: " << status << '\n';
+        number num;
+        num.set_by_reference();
+        cout << " 1| after [&]:     n=" << num.n() << '\n';
+        num.set_in_a_copy();
+        cout << " 2| after [*this]: n=" << num.n() << " - the copy was changed\n";
+        num.set_through_this();
+        cout << " 3| after [this]:  n=" << num.n() << '\n';
     }
 
     /* --- `call_recursively` ---
@@ -212,12 +211,11 @@ namespace {
 
 /* --- `main` --- */
 int main() {
+    capture_and_mutable();
+    return_a_lambda();
     choose_the_return_type();
     write_a_generic_lambda();
-    use_init_captures();
-    capture_by_default();
     capture_this_or_a_copy();
-    initialize_a_const();
     call_recursively();
 
     return EXIT_SUCCESS;

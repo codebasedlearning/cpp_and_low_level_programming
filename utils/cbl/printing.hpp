@@ -7,6 +7,7 @@
 #include <source_location>                  // source_location (C++20)
 #include <string>                           // string
 #include <string_view>                      // string_view
+#include <ranges>
 
 /*
  * Reduces a full function signature to the qualified function name, i.e. everything left of the parameter list, without
@@ -118,5 +119,28 @@ inline void print_function_header(const std::source_location location = std::sou
  *
  *   std::cout << location.file_name() << ":" << location.line() << std::endl;
  */
+
+template <std::ranges::viewable_range R>
+class to_string {
+public:
+    explicit to_string(R&& range, const std::string_view separator = ",")
+        : range_{std::views::all(std::forward<R>(range))}, separator_{separator} {}
+
+    friend std::ostream& operator<<(std::ostream& os, to_string&& j) {     // only for a temporary
+        std::string_view gap{};
+        for (auto&& x : j.range_) {                 // not const: a filter view changes while iterated
+            os << gap << x;
+            gap = j.separator_;
+        }
+        return os;
+    }
+private:
+    std::views::all_t<R> range_;                    // a view by value, a container by reference
+    std::string_view separator_;
+};
+
+// The syntax is a function declaration without a body: -> to_string<R> says which class to instantiate.
+template <typename R>
+to_string(R&&, std::string_view = ",") -> to_string<R>;
 
 #endif // CBL_PRINTING_HPP

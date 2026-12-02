@@ -70,3 +70,6 @@ Testing/
 .cache/
 
 ideas/
+
+# Advent of Code: the personal puzzle inputs - AoC asks not to publish them
+input*.txt

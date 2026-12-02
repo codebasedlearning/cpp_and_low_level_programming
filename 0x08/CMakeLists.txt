@@ -1,6 +1,6 @@
 # (C) A.Voß, a.voss@fh-aachen.de, info@codebasedlearning.dev
 
-add_executable(a_recap_episode_0x08 i_preparation/a_recap_episode_0x08.cpp)
+add_executable(a_recap_episode_0x08 i_preparation/a_recap_unit_0x07.cpp)
 
 add_executable(a_function_ptrs ii_session/a_function_ptrs.cpp)
 add_executable(b_inheritance ii_session/b_inheritance.cpp)
