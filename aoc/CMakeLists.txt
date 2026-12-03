@@ -5,6 +5,7 @@
 function(add_aoc_day day)
     add_executable(${day} ${day}/${day}.cpp)
     target_compile_definitions(${day} PRIVATE AOC_DAY_DIR="${CMAKE_CURRENT_SOURCE_DIR}/${day}")
+    target_compile_options(${day} PRIVATE $<$<CONFIG:Debug>:-O3>)
 endfunction()
 
 add_aoc_day(day01)

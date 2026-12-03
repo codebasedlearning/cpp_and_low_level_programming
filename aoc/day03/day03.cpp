@@ -65,14 +65,15 @@ const array puzzles{
 
 // Counts the squares with a tree at each corner. The selector decides if turned squares
 // are taken into account.
+// Pairs are ordered, but we omit to optimize the inner loop any further for sake of simplicity.
 template <typename Select>
 static Number count_squares(const Board& grid, const Select selected) {
     Number squares{0};
-    for (const auto trees{grid.positionsOf('#')}; const RC a : trees) {
-        for (const RC b : trees) {
-            const RC edge{b - a};
+    for (const auto trees{grid.positionsOf('#')}; const RC a: trees) {
+        for (const RC b: trees) {
+            const RC edge{b-a};
             if (!selected(edge)) continue;
-            if (const RC side{edge.turned()}; grid.is(a + side, '#') && grid.is(b + side, '#')) {
+            if (const RC side{edge.turned()}; grid.is(a+side, '#') && grid.is(b+side, '#')) {
                 ++squares;
             }
         }
