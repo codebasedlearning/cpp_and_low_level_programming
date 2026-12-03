@@ -15,17 +15,16 @@ using std::ranges::sort;
 
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::number_t, aoc::to_string, aoc::to_numbers, aoc::puzzle;
+using aoc::Number, aoc::Lines, aoc::toString, aoc::toNumbers, aoc::Puzzle;
 
 //---
 
-constexpr auto day = 1;
 const std::filesystem::path data_dir{AOC_DAY_DIR};
 
-const array inputs{
-    puzzle{.data = data_dir / "input.txt", .part1 = 65837772, .part2 = 49776384},
-    puzzle{.data = data_dir / "input_example.txt", .part1 = 186276, .part2 = 193050},
-    puzzle{.data = R"(
+const array puzzles{
+    Puzzle{.data = data_dir / "input.txt", .part1 = 65837772, .part2 = 49776384},
+    Puzzle{.data = data_dir / "input_example.txt", .part1 = 186276, .part2 = 193050},
+    Puzzle{.data = R"(
 5
 3
 5
@@ -38,11 +37,11 @@ const array inputs{
 
 //---
 
-using frequencies = vector<pair<number_t, number_t>>;
+using frequencies = vector<pair<Number, Number>>;
 
-static frequencies prepare(const vector<number_t>& numbers) {
-    map<number_t, number_t> counts{};
-    for (const number_t x : numbers) {
+static frequencies frequenciesOf(const vector<Number>& numbers) {
+    map<Number, Number> counts{};
+    for (const Number x : numbers) {
         ++counts[x];
     }
     frequencies result(counts.begin(), counts.end());
@@ -50,26 +49,25 @@ static frequencies prepare(const vector<number_t>& numbers) {
     return result;
 }
 
-static number_t part1(const frequencies& f) {
+static Number part1(const frequencies& f) {
     assert(f.size() >= 3);
     return f[0].first * f[1].first * f[2].first;
 }
 
-static number_t part2(const frequencies& f) {
+static Number part2(const frequencies& f) {
     assert(f.size() >= 3);
     const auto n{f.size()};
     return f[n - 1].first * f[n - 2].first * f[n - 3].first;
 }
 
 int main() {
-    constexpr auto current{0};
-    const auto& puzzle{inputs[current]};
+    constexpr auto day{1};
+    constexpr auto sample{0};
 
-    cout << "AOC Day " << day << " – Input " << current << '\n';
-
-    const auto numbers{puzzle.read() | to_numbers};
-    const frequencies data{prepare(numbers)};
-    puzzle.solve(data, part1, part2);
+    puzzles[sample]
+        .intro(day,sample)
+        .prepare([](const Lines& lines) { return frequenciesOf(lines | toNumbers); })
+        .solve(part1, part2);
 
     return 0;
 }

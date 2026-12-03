@@ -19,16 +19,16 @@
 #include <aoc/input.hpp>
 
 /*
- * Pipelines on what `read_data` has read:
+ * Pipelines on what `readData` has read:
  *
- *      const auto nums{read_data(input) | to_numbers};                         // vector<number_t>
- *      const auto total{read_data(input) | as_numbers | sum};                  // number_t
- *      const auto rules{read_data_as_blocks(input) | block(1)};                // lines
- *      const auto program{read_data(input) | line(0)};                         // string - the first line
- *      const auto row{split(line) | to_numbers | sorted};                      // the numbers within one line, sorted
- *      const auto words{split(line) | to_strings};                             // owning - the line may go
- *      const auto all{read_data_as_blocks(input) | std::views::join | to_strings};    // the lines of all blocks
- *      cout << to_string(row) << '\n';                                         // [1,2,3]
+ *      const auto nums{readData(input) | toNumbers};                           // vector<Number>
+ *      const auto total{readData(input) | asNumbers | sum};                    // Number
+ *      const auto rules{readDataAsBlocks(input) | block(1)};                   // Lines
+ *      const auto program{readData(input) | line(0)};                          // string - the first line
+ *      const auto row{split(line) | toNumbers | sorted};                       // the numbers within one line, sorted
+ *      const auto words{split(line) | toStrings};                              // owning - the line may go
+ *      const auto all{readDataAsBlocks(input) | std::views::join | toStrings};        // the lines of all blocks
+ *      cout << toString(row) << '\n';                                          // [1,2,3]
  */
 namespace aoc {
 
@@ -36,7 +36,7 @@ namespace aoc {
 
     // The `|` for all pieces below: `range | piece` is `piece(range)`
     template <typename Piece>
-    struct pipeable {
+    struct Pipeable {
         template <std::ranges::input_range R>
             requires std::invocable<const Piece&, R>
         friend decltype(auto) operator|(R&& range, const Piece& piece) {
@@ -45,71 +45,71 @@ namespace aoc {
     };
 
     // Block `index` of the input
-    struct block_fn {
+    struct BlockFn {
         std::size_t index;
 
-        friend lines operator|(blocks&& all, const block_fn self) {
+        friend Lines operator|(Blocks&& all, const BlockFn self) {
             self.check(all);
             return std::move(all[self.index]);
         }
-        friend const lines& operator|(const blocks& all, const block_fn self) {
+        friend const Lines& operator|(const Blocks& all, const BlockFn self) {
             self.check(all);
             return all[self.index];
         }
 
-        void check(const blocks& all) const {
-            check_block(all, index, "block(" + std::to_string(index) + ")");
+        void check(const Blocks& all) const {
+            checkBlock(all, index, "block(" + std::to_string(index) + ")");
         }
     };
-    constexpr block_fn block(const std::size_t index) { return block_fn{index}; }
+    constexpr BlockFn block(const std::size_t index) { return BlockFn{index}; }
 
     // Line `index` of a block - as `block`, one level down
-    struct line_fn {
+    struct LineFn {
         std::size_t index;
 
-        friend string operator|(lines&& all, const line_fn self) {
+        friend string operator|(Lines&& all, const LineFn self) {
             self.check(all);
             return std::move(all[self.index]);
         }
-        friend const string& operator|(const lines& all, const line_fn self) {
+        friend const string& operator|(const Lines& all, const LineFn self) {
             self.check(all);
             return all[self.index];
         }
 
-        void check(const lines& all) const {
+        void check(const Lines& all) const {
             if (index >= all.size()) {
                 throw std::out_of_range{"line(" + std::to_string(index) + "): the block has "
                                         + std::to_string(all.size()) + (all.size() == 1 ? " line" : " lines")};
             }
         }
     };
-    constexpr line_fn line(const std::size_t index) { return line_fn{index}; }
+    constexpr LineFn line(const std::size_t index) { return LineFn{index}; }
 
-    inline constexpr auto as_numbers{
-        std::views::transform([](const string_view text) { return to_number(text); })
+    inline constexpr auto asNumbers{
+        std::views::transform([](const string_view text) { return toNumber(text); })
     };
 
-    struct to_numbers_fn : pipeable<to_numbers_fn> {
+    struct ToNumbersFn : Pipeable<ToNumbersFn> {
         template <std::ranges::input_range R>
             requires std::convertible_to<std::ranges::range_reference_t<R>, string_view>
-        vector<number_t> operator()(R&& texts) const {
-            vector<number_t> result{};
+        vector<Number> operator()(R&& texts) const {
+            vector<Number> result{};
             if constexpr (std::ranges::sized_range<R>) {
                 result.reserve(std::ranges::size(texts));
             }
             for (auto&& text : texts) {
-                result.push_back(to_number(text));
+                result.push_back(toNumber(text));
             }
             return result;
         }
     };
-    inline constexpr to_numbers_fn to_numbers{};
+    inline constexpr ToNumbersFn toNumbers{};
 
-    struct to_strings_fn : pipeable<to_strings_fn> {
+    struct ToStringsFn : Pipeable<ToStringsFn> {
         template <std::ranges::input_range R>
             requires std::convertible_to<std::ranges::range_reference_t<R>, string_view>
-        lines operator()(R&& texts) const {
-            lines result{};
+        Lines operator()(R&& texts) const {
+            Lines result{};
             if constexpr (std::ranges::sized_range<R>) {
                 result.reserve(std::ranges::size(texts));
             }
@@ -119,10 +119,10 @@ namespace aoc {
             return result;
         }
     };
-    inline constexpr to_strings_fn to_strings{};
+    inline constexpr ToStringsFn toStrings{};
 
     // C++23 has `std::ranges::to<std::vector>()` for this
-    struct to_vector_fn : pipeable<to_vector_fn> {
+    struct ToVectorFn : Pipeable<ToVectorFn> {
         template <std::ranges::input_range R>
         auto operator()(R&& range) const {
 #if defined(__cpp_lib_ranges_to_container) && __cpp_lib_ranges_to_container >= 202202L
@@ -139,30 +139,30 @@ namespace aoc {
 #endif
         }
     };
-    inline constexpr to_vector_fn to_vector{};
+    inline constexpr ToVectorFn toVector{};
 
     template <typename Compare = std::ranges::less>
-    struct sorted_fn : pipeable<sorted_fn<Compare>> {
+    struct SortedFn : Pipeable<SortedFn<Compare>> {
         Compare compare{};
 
         template <std::ranges::input_range R>
             requires std::sortable<typename vector<std::ranges::range_value_t<R>>::iterator, Compare>
         auto operator()(R&& range) const {
-            auto result{to_vector(std::forward<R>(range))};
+            auto result{toVector(std::forward<R>(range))};
             std::ranges::sort(result, compare);
             return result;
         }
 
         template <typename Other>
             requires (!std::ranges::input_range<Other>)
-        constexpr sorted_fn<Other> operator()(Other other) const {
+        constexpr SortedFn<Other> operator()(Other other) const {
             return {{}, other};
         }
     };
-    inline constexpr sorted_fn<> sorted{};
+    inline constexpr SortedFn<> sorted{};
 
     template <typename T>
-    concept pair_like = requires { typename T::first_type; typename T::second_type; };
+    concept PairLike = requires { typename T::first_type; typename T::second_type; };
 
     namespace detail {
 
@@ -178,7 +178,7 @@ namespace aoc {
                     gap = ",";
                 }
                 os << close;
-            } else if constexpr (pair_like<std::remove_cvref_t<T>>) {
+            } else if constexpr (PairLike<std::remove_cvref_t<T>>) {
                 os << '(';
                 write(os, value.first, open, close);
                 os << ',';
@@ -192,23 +192,23 @@ namespace aoc {
     }
 
     template <std::ranges::input_range R>
-    string to_string(R&& range, const string_view open = "[", const string_view close = "]") {
+    string toString(R&& range, const string_view open = "[", const string_view close = "]") {
         std::ostringstream os{};
         detail::write(os, std::forward<R>(range), open, close);
         return std::move(os).str();
     }
 
-    struct sum_fn : pipeable<sum_fn> {
+    struct SumFn : Pipeable<SumFn> {
         template <std::ranges::input_range R>
             requires std::integral<std::ranges::range_value_t<R>>
-        number_t operator()(R&& range) const {
-            number_t total{0};
+        Number operator()(R&& range) const {
+            Number total{0};
             for (auto&& element : range) {
-                total += static_cast<number_t>(element);    // explicit: only an unsigned 64-bit value could change
+                total += static_cast<Number>(element);    // explicit: only an unsigned 64-bit value could change
             }
             return total;
         }
     };
-    inline constexpr sum_fn sum{};
+    inline constexpr SumFn sum{};
 
 }

@@ -12,25 +12,24 @@ using std::ranges::max_element;
 
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::number_t, aoc::puzzle, aoc::line;
+using aoc::Number, aoc::Lines, aoc::Puzzle, aoc::line;
 
 //---
 
-constexpr auto day = 2;
 const std::filesystem::path data_dir{AOC_DAY_DIR};
 
-const array inputs{
-     puzzle{.data = data_dir / "input.txt", .part1 = 3625, .part2 = 6007},
-     puzzle{.data = R"(
+const array puzzles{
+     Puzzle{.data = data_dir / "input.txt", .part1 = 3625, .part2 = 6007},
+     Puzzle{.data = R"(
 obbvb
  )"sv, .part1 = 16, .part2 = -1},           // example 1, part 1
-    puzzle{.data = R"(
+    Puzzle{.data = R"(
 roygbv
  )"sv, .part1 = 11, .part2 = -1},           // example 2, part 1
-    puzzle{.data = R"(
+    Puzzle{.data = R"(
 rybryb
  )"sv, .part1 = -1, .part2 = 32},           // example 3, part 2
-    puzzle{.data = R"(
+    Puzzle{.data = R"(
 vrvbvg
  )"sv, .part1 = -1, .part2 = 33},           // example 4, part 2
 };
@@ -56,9 +55,9 @@ static constexpr int distance(const char from, const char to) {
     return (n_to - n_from + n_colors - 1) % n_colors + 1;
 }
 
-static number_t part1(const string_view program) {
+static Number part1(const string_view program) {
     // simply add distances
-    number_t result{0};
+    Number result{0};
     char from = 'r';
     for (const auto to: program) {
         result += distance(from,to);
@@ -67,7 +66,7 @@ static number_t part1(const string_view program) {
     return result;
 }
 
-static number_t part2(const string_view program) {
+static Number part2(const string_view program) {
     // build table with char counters as it only matters how many are left, not their position
     array<int, 256> left{};
     for (const char c: program) {
@@ -75,7 +74,7 @@ static number_t part2(const string_view program) {
     }
 
     // we can rearrange the program and use part 1 or add all remaining occurrences from the table
-    number_t result{0};
+    Number result{0};
     char from{'r'};
     for (size_t step{0}; step<program.size(); ++step) {
         const char to{*max_element(colors, {}, [&](const char c) {
@@ -89,13 +88,13 @@ static number_t part2(const string_view program) {
 }
 
 int main() {
-    constexpr auto current{0};
-    const auto& puzzle{inputs[current]};
+    constexpr auto day{2};
+    constexpr auto sample{0};
 
-    cout << "AOC Day " << day << " – Input " << current << '\n';
-
-    const auto program{puzzle.read() | line(0)};                 // we only need the first line
-    puzzle.solve(program, part1, part2);
+    puzzles[sample]
+        .intro(day,sample)
+        .input([](const Lines& lines) { return lines | line(0); })
+        .solve(part1, part2);
 
     return 0;
 }

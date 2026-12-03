@@ -24,7 +24,7 @@
  *      1 2 3                               block 1, lines with a few numbers
  *      -7 800 9000
  *
- * `read_data_as_blocks` reads all blocks, from a file or from a text (the example of a puzzle); `read_data` only the
+ * `readDataAsBlocks` reads all blocks, from a file or from a text (the example of a puzzle); `readData` only the
  * first (or only) block - most puzzles have no more. Everything after that is a pipe, see `pipes.hpp`.
  */
 
@@ -33,10 +33,10 @@ namespace aoc {
     using std::string, std::string_view, std::vector;
 
     // Usually go with large ints - there is always an AoC problem using it
-    using number_t = long long;
+    using Number = long long;
 
-    using lines = vector<string>;
-    using blocks = vector<lines>;
+    using Lines = vector<string>;
+    using Blocks = vector<Lines>;
 
     inline constexpr string_view whitespace{" \t\r\n"};
 
@@ -50,7 +50,7 @@ namespace aoc {
         return text;
     }
 
-    constexpr bool is_blank(const string_view line) {
+    constexpr bool isBlank(const string_view line) {
         return line.find_first_not_of(whitespace) == string_view::npos;
     }
 
@@ -72,12 +72,12 @@ namespace aoc {
         return parts;
     }
 
-    inline number_t to_number(const string_view text) {
+    inline Number toNumber(const string_view text) {
         string_view digits{trim(text)};
         if (digits.size() > 1 && digits.front() == '+' && digits[1] != '-') {
             digits.remove_prefix(1);
         }
-        number_t value{};
+        Number value{};
         const char* const end{digits.data() + digits.size()};
         const auto [stop, error]{std::from_chars(digits.data(), end, value)};
         if (error == std::errc::result_out_of_range) {
@@ -91,8 +91,8 @@ namespace aoc {
 
     // reading - from the bottom up: a file into a text, a text into lines, lines into blocks
 
-    // Is there a block `index`? If not, an error that says who asked - used by `read_data` and `block`
-    inline void check_block(const blocks& all, const std::size_t index, const string_view caller) {
+    // Is there a block `index`? If not, an error that says who asked - used by `readData` and `block`
+    inline void checkBlock(const Blocks& all, const std::size_t index, const string_view caller) {
         if (index >= all.size()) {
             throw std::out_of_range{string{caller} + ": the input has " + std::to_string(all.size())
                                     + (all.size() == 1 ? " block" : " blocks")};
@@ -100,17 +100,17 @@ namespace aoc {
     }
 
     // The whole file as it is, line endings included
-    inline string read_text(const std::filesystem::path& path) {
+    inline string readText(const std::filesystem::path& path) {
         std::ifstream file{path, std::ios::binary};
         if (!file) {
-            throw std::runtime_error{"read_data: cannot open '" + path.string() + "'"};
+            throw std::runtime_error{"readData: cannot open '" + path.string() + "'"};
         }
         return string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
     }
 
     // All lines of a text, without line endings - also without the `\r` of a Windows `\r\n`
-    inline lines read_lines(string_view text) {
-        lines result{};
+    inline Lines readLines(string_view text) {
+        Lines result{};
         while (!text.empty()) {
             const auto end{text.find('\n')};
             string_view line{text.substr(0, end)};
@@ -124,37 +124,37 @@ namespace aoc {
     }
 
     // All blocks of a text. Blank lines separate blocks; leading, trailing or repeated ones make no empty blocks
-    inline blocks read_data_as_blocks(const string_view text) {
-        blocks result{};
-        bool in_block{false};
-        for (string& line : read_lines(text)) {
-            if (is_blank(line)) {
-                in_block = false;
+    inline Blocks readDataAsBlocks(const string_view text) {
+        Blocks result{};
+        bool inBlock{false};
+        for (string& line : readLines(text)) {
+            if (isBlank(line)) {
+                inBlock = false;
                 continue;
             }
-            if (!in_block) {
+            if (!inBlock) {
                 result.emplace_back();
-                in_block = true;
+                inBlock = true;
             }
             result.back().push_back(std::move(line));
         }
         return result;
     }
 
-    inline blocks read_data_as_blocks(const std::filesystem::path& path) {
-        return read_data_as_blocks(string_view{read_text(path)});
+    inline Blocks readDataAsBlocks(const std::filesystem::path& path) {
+        return readDataAsBlocks(string_view{readText(path)});
     }
 
     // The first or only block of a text
-    inline lines read_data(const string_view text) {
-        blocks all{read_data_as_blocks(text)};
-        check_block(all, 0, "read_data");
+    inline Lines readData(const string_view text) {
+        Blocks all{readDataAsBlocks(text)};
+        checkBlock(all, 0, "readData");
         return std::move(all.front());
     }
 
     // The first or only block of a file
-    inline lines read_data(const std::filesystem::path& path) {
-        return read_data(string_view{read_text(path)});
+    inline Lines readData(const std::filesystem::path& path) {
+        return readData(string_view{readText(path)});
     }
 
 }

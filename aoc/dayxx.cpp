@@ -14,7 +14,7 @@ using std::ranges::sort;
 
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::number_t, aoc::to_string, aoc::to_numbers, aoc::puzzle, aoc::number_t;
+using aoc::Number, aoc::Lines, aoc::toString, aoc::toNumbers, aoc::Puzzle;
 
 //---
 
@@ -40,13 +40,14 @@ static number_t part2() {
 }
 
 int main() {
-    constexpr auto current{0};
-    const auto& puzzle{inputs[current]};
+    constexpr auto day = 1;
+    constexpr auto sample{0};
 
-    cout << "AOC Day " << day << " – Input " << current << '\n';
-
-    //const auto data{puzzle.read() | to_numbers};
-    //puzzle.solve(xxx, part1, part2);
+    // puzzles[sample]
+    //     .intro(day,sample)
+    //     .input([](const Lines& lines) { return lines | line(0); })
+    //     .prepare([](const Lines& lines) { return frequenciesOf(lines | toNumbers); })
+    //     .solve(part1, part2);
 
     return 0;
 }
