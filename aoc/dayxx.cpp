@@ -12,42 +12,46 @@ using std::cout, std::vector, std::pair, std::map, std::array, std::size_t;
 using std::operator""sv;
 using std::ranges::sort;
 
+#include "aoc/board.hpp"
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::Number, aoc::Lines, aoc::toString, aoc::toNumbers, aoc::Puzzle;
+using aoc::Number, aoc::toString, aoc::toNumbers, aoc::Puzzle, aoc::Number, aoc::block, aoc::Lines;
+using aoc::Board, aoc::RC;
 
 //---
 
-constexpr auto day = 1;
 const std::filesystem::path data_dir{AOC_DAY_DIR};
 
-const array inputs{
-    // puzzle{.data = data_dir / "input.txt", .part1 = 0, .part2 = 0},
-    // puzzle{.data = data_dir / "input_example.txt", .part1 = 0, .part2 = 0},
-    puzzle{.data = R"(
-123
-)"sv, .part1 = 0, .part2 = 0},
+const array puzzles{
+    //Puzzle{.data = data_dir / "input.txt", .part1 = 380, .part2 = 1980},    // sample 0
+    Puzzle{.data = R"(
+#..#
+.##.
+.##.
+#..#
+)"sv, .part1 = 2, .part2 = -1},             // sample 1, part 1
 };
 
 //---
 
-static number_t part1() {
+// ...
+static Number part1(const Board& grid) {
     return 0;
 }
 
-static number_t part2() {
+// ...
+static Number part2(const Board& grid) {
     return 0;
 }
 
 int main() {
-    constexpr auto day = 1;
+    constexpr auto day{3};
     constexpr auto sample{0};
 
-    // puzzles[sample]
-    //     .intro(day,sample)
-    //     .input([](const Lines& lines) { return lines | line(0); })
-    //     .prepare([](const Lines& lines) { return frequenciesOf(lines | toNumbers); })
-    //     .solve(part1, part2);
+    puzzles[sample]
+        .intro(day,sample)
+        .prepare([](Lines lines) { return Board{std::move(lines)}; })
+        .solve(part1, part2);
 
     return 0;
 }
