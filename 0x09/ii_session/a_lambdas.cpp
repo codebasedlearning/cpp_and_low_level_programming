@@ -44,13 +44,13 @@ namespace {
         print_function_header();
 
         vector<int> numbers{5, 2, 8, 1, 9, 3};
-        cout << " 1| original:   " << to_string{numbers} << '\n';
+        cout << " 1| original:   " << cbl::to_string{numbers} << '\n';
 
         std::ranges::sort(numbers);         // in-place
-        cout << " 2| ascending:  " << to_string{numbers} << '\n';
+        cout << " 2| ascending:  " << cbl::to_string{numbers} << '\n';
 
         std::ranges::sort(numbers, descending);
-        cout << " 3| descending: " << to_string{numbers} << '\n';
+        cout << " 3| descending: " << cbl::to_string{numbers} << '\n';
 
         // So, what might be unnerving here?
     }
@@ -68,16 +68,16 @@ namespace {
         print_function_header();
 
         vector<int> numbers{5, 2, 8, 1, 9, 3};
-        cout << " 1| original:   " << to_string{numbers} << '\n';
+        cout << " 1| original:   " << cbl::to_string{numbers} << '\n';
 
         std::ranges::sort(numbers, [](const int a, const int b) { return a > b; });
-        cout << " 2| descending: " << to_string{numbers} << '\n';
+        cout << " 2| descending: " << cbl::to_string{numbers} << '\n';
 
         vector<int> prices{25, 12, 38, 41, 9, 53};
-        cout << " 3| prices:        " << to_string{prices} << '\n';
+        cout << " 3| prices:        " << cbl::to_string{prices} << '\n';
         // note the slightly different syntax with the trailing return type explicitly given
         std::ranges::sort(prices, [](const int a, const int b) -> bool { return a % 10 < b % 10; });
-        cout << " 4| by last digit: " << to_string{prices} << '\n';
+        cout << " 4| by last digit: " << cbl::to_string{prices} << '\n';
     }
 
     /* --- IIFE, an immediately invoked function expression ---
@@ -103,13 +103,13 @@ namespace {
         print_function_header();
 
         vector<int> numbers{2, 1, 4, 3, 6, 5};
-        cout << " 1| numbers:     " << to_string{numbers} << '\n';
+        cout << " 1| numbers:     " << cbl::to_string{numbers} << '\n';
 
         cout << " 2| count even:  " << std::ranges::count_if(numbers, [](const int n) { return n % 2 == 0; }) << '\n';
 
         // piping
-        cout << " 3| filter even: " << to_string{numbers | std::views::filter([](const int x) { return x % 2 == 0; })} <<  '\n';
-        cout << " 4| squared:     " << to_string{numbers | std::views::transform([](const int x) { return x * x; })} <<  '\n';
+        cout << " 3| filter even: " << cbl::to_string{numbers | std::views::filter([](const int x) { return x % 2 == 0; })} <<  '\n';
+        cout << " 4| squared:     " << cbl::to_string{numbers | std::views::transform([](const int x) { return x * x; })} <<  '\n';
 
         cout << " 5| 7^2=" << squares[7] <<  '\n';
     }
@@ -122,7 +122,7 @@ namespace {
         print_function_header();
 
         vector<int> numbers{2, 1, 4, 3, 6, 5};
-        cout << " 1| numbers:   " << to_string{numbers} << '\n';
+        cout << " 1| numbers:   " << cbl::to_string{numbers} << '\n';
 
         // Any pros or cons here storing a lamda?
         const auto is_even = [](const int n) { return n % 2 == 0; };
@@ -132,7 +132,7 @@ namespace {
 
         // use it as the lambda before
         cout << " 3| count even:  " << std::ranges::count_if(numbers, is_even) << '\n';
-        cout << " 4| filter even: " << to_string{numbers | std::views::filter(is_even)} <<  '\n';
+        cout << " 4| filter even: " << cbl::to_string{numbers | std::views::filter(is_even)} <<  '\n';
 
         using predicate = bool(*)(int);
         const predicate P{is_even};                             // converts to a function ptr
@@ -170,7 +170,7 @@ namespace {
         print_function_header();
 
         const vector<int> numbers{5, 12, 8, 21, 9, 30};
-        cout << " 1| numbers:  " << to_string{numbers} << '\n';
+        cout << " 1| numbers:  " << cbl::to_string{numbers} << '\n';
 
         int limit{10};
         // first number above the limit

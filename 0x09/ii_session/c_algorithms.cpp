@@ -72,16 +72,16 @@ namespace {
         print_function_header();
 
         const vector<double> prices{1.5, 2.25, 0.75};
-        cout << " 1| prices:" << to_string(prices) << '\n';
+        cout << " 1| prices:" << cbl::to_string(prices) << '\n';
 
         vector<double> with_tax;
         std::ranges::transform(prices, std::back_inserter(with_tax), [](const double p) { return p * 1.19; });
-        cout << " 2| with tax:" << to_string(with_tax) << '\n';
+        cout << " 2| with tax:" << cbl::to_string(with_tax) << '\n';
 
         const auto taxes{prices
                             | std::views::transform([](const double p) { return p * 1.19; })
                             | std::ranges::to<std::vector>()};
-        cout << " 3| with tax:" << to_string(taxes) << '\n';
+        cout << " 3| with tax:" << cbl::to_string(taxes) << '\n';
 
         // old: std::accumulate(prices.begin(), prices.end(), 0.0) <- beware 0 or 0.0 (accumulate lives in <numeric>)
         cout << " 4| sum from 0: " << std::ranges::fold_left(prices, 0, std::plus{}) << '\n';
@@ -110,13 +110,13 @@ namespace {
         vector<person> people{{"Kim", 34}, {"Alex", 27}, {"Sam", 34}, {"Robin", 19}, {"Jo", 27}};
 
         std::ranges::stable_sort(people, [](const person& a, const person& b) { return a.age < b.age; });
-        cout << " 1| by age:       " << to_string(people) << '\n';
+        cout << " 1| by age:       " << cbl::to_string(people) << '\n';
 
         std::ranges::sort(people, {}, &person::name);
-        cout << " 2| by name:      " << to_string(people) << '\n';
+        cout << " 2| by name:      " << cbl::to_string(people) << '\n';
 
         std::ranges::sort(people, std::ranges::greater{}, &person::age);
-        cout << " 3| oldest first: " << to_string(people) << '\n';
+        cout << " 3| oldest first: " << cbl::to_string(people) << '\n';
     }
 
     /* --- `remove_elements` ---
@@ -128,7 +128,7 @@ namespace {
         vector<int> numbers{5, 7, 4, 2, 8, 6, 1, 9, 0, 3};
 
         std::erase_if(numbers, [](const int n) { return n > 4; });
-        cout << " 1| erase_if:" << to_string(numbers) << '\n';
+        cout << " 1| erase_if:" << cbl::to_string(numbers) << '\n';
     }
 
     /* --- `find_extremes` ---
@@ -156,7 +156,7 @@ namespace {
 
         vector<int> counting(8);
         std::iota(counting.begin(), counting.end(), 1);
-        cout << " 1| iota: "  << to_string(counting) << '\n';
+        cout << " 1| iota: "  << cbl::to_string(counting) << '\n';
 
         vector<int> fibonacci(10);
         std::ranges::generate(fibonacci, [a = 0, b = 1]() mutable {
@@ -165,7 +165,7 @@ namespace {
             b = next + b;
             return next;
         });
-        cout << " 2| fibonacci: " << to_string(fibonacci) << '\n';
+        cout << " 2| fibonacci: " << cbl::to_string(fibonacci) << '\n';
 
         int sum{0};
         std::ranges::for_each(fibonacci, [&sum](const int n) { sum += n; });
