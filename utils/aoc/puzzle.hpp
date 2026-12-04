@@ -24,13 +24,24 @@
  *      puzzle.prepare([](Lines all) { return Board{std::move(all)}; }).solve(part1, part2);  // input: the lines
  *      puzzle.solve(part1, part2);                                                           // the lines, as they are
  *
+ * If the parts need different data, each can get a preparation of its own - on top of the common one, if any:
+ *
+ *      puzzle.prepare(codesOf).prepare2([](const Codes& c) { return gridOf(c); }).solve(part1, part2);
+ *      puzzle.prepare1([](const Lines& l) { ... }).prepare2([](const Lines& l) { ... }).solve(part1, part2);
+ *
+ * A part's preparation runs right before the part, measured on a line of its own - and not at all if the part is
+ * skipped. Both read the common data, so they get it as `const&`.
+ *
  * Every step owns what it returns: the step before is gone afterwards. So a step returns values - a reference is
  * copied, a view is a compiler error.
  */
 
 namespace aoc {
 
-    template <typename Data>
+    // no preparation of its own: the part gets the common data
+    struct NoPrepare {};
+
+    template <typename Data, typename Prepare1 = NoPrepare, typename Prepare2 = NoPrepare>
     struct Prepared;
 
     struct Puzzle {
@@ -43,7 +54,7 @@ namespace aoc {
 
         [[nodiscard]] Puzzle intro(const size_t day, const size_t sample) const {
             //constexpr auto sample{0};
-            cout << "AOC Day " << day << " – Sample " << sample << '\n';
+            std::cout << "AOC Day " << day << " – Sample " << sample << '\n';
             return *this;
         }
         // the first or only block of the data - `visit` picks the readData for a text or a file
@@ -80,6 +91,18 @@ namespace aoc {
             return input([](Lines all) { return all; }).prepare(make);
         }
 
+        // steps 1 and 2, for one part only - the other part gets the lines
+        template <typename Prepare>
+            requires std::invocable<const Prepare&, const Lines&>
+        [[nodiscard]] auto prepare1(Prepare make) const {
+            return input([](Lines all) { return all; }).prepare1(std::move(make));
+        }
+        template <typename Prepare>
+            requires std::invocable<const Prepare&, const Lines&>
+        [[nodiscard]] auto prepare2(Prepare make) const {
+            return input([](Lines all) { return all; }).prepare2(std::move(make));
+        }
+
         // steps 1 and 3: the parts get the lines
         template <typename Solve1, typename Solve2>
         bool solve(Solve1 solve1, Solve2 solve2) const {
@@ -95,7 +118,7 @@ namespace aoc {
         }
 
     private:
-        template <typename Data>
+        template <typename Data, typename Prepare1, typename Prepare2>
         friend struct Prepared;
 
         // the result of a step: owned - a reference is copied, a view refused. The step's input is still alive here.
@@ -134,15 +157,20 @@ namespace aoc {
     };
 
 
-    // the result of a step: its data, owned, and the puzzle with the expected answers
-    template <typename Data>
+    // the result of a step: its data, owned, and the puzzle with the expected answers - and, if a part needs data of
+    // its own, the preparation for it, which runs only in `solve`
+    template <typename Data, typename Prepare1, typename Prepare2>
     struct Prepared {
         const Puzzle& source;
         Data data;
+        Prepare1 prepare1_{};
+        Prepare2 prepare2_{};
 
-        // step 2: builds what the parts need - only on the temporary of a chain, so the data can be moved on
+        // step 2: builds what the parts need - only on the temporary of a chain, so the data can be moved on; and only
+        // before the preparations of the parts, which build on it
         template <typename Prepare>
             requires std::invocable<const Prepare&, Data&&>
+                     && std::same_as<Prepare1, NoPrepare> && std::same_as<Prepare2, NoPrepare>
         [[nodiscard]] auto prepare(const Prepare& make) && {
             const auto start{std::chrono::steady_clock::now()};
             auto result{source.own(make(std::move(data)))};
@@ -150,10 +178,43 @@ namespace aoc {
             return result;
         }
 
-        // step 3
+        // step 2 for part 1 or part 2 only: kept for `solve` - each at most once
+        template <typename Prepare>
+            requires std::invocable<const Prepare&, const Data&> && std::same_as<Prepare1, NoPrepare>
+        [[nodiscard]] auto prepare1(Prepare make) && {
+            return Prepared<Data, Prepare, Prepare2>{source, std::move(data), std::move(make), std::move(prepare2_)};
+        }
+        template <typename Prepare>
+            requires std::invocable<const Prepare&, const Data&> && std::same_as<Prepare2, NoPrepare>
+        [[nodiscard]] auto prepare2(Prepare make) && {
+            return Prepared<Data, Prepare1, Prepare>{source, std::move(data), std::move(prepare1_), std::move(make)};
+        }
+
+        // step 3: each part with its data - prepared for it right now, or the common data
         template <typename Solve1, typename Solve2>
         bool solve(Solve1 solve1, Solve2 solve2) const {
-            return source.solve(data, solve1, solve2);
+            const bool ok1{solvePart("Part 1", "Prep 1 ", prepare1_, solve1, source.part1)};
+            const bool ok2{solvePart("Part 2", "Prep 2 ", prepare2_, solve2, source.part2)};
+            return ok1 && ok2;
+        }
+
+    private:
+        template <typename Prepare, typename Solve>
+        bool solvePart(const string_view part, const string_view step, const Prepare& make, Solve solve,
+                       const Number expected) const {
+            if constexpr (std::same_as<Prepare, NoPrepare>) {
+                return Puzzle::check(part, data, solve, expected);
+            } else {
+                if (expected == -1) {
+                    return true;                                    // skipped: not even prepared
+                }
+                using Owned = std::remove_cvref_t<std::invoke_result_t<const Prepare&, const Data&>>;
+                static_assert(!std::ranges::view<Owned>, "prepare1/2: return the data, not a view");
+                const auto start{std::chrono::steady_clock::now()};
+                const auto prepared{make(data)};                    // `auto`: a reference into `data` is copied
+                Puzzle::reportTime(step, start);
+                return Puzzle::check(part, prepared, solve, expected);
+            }
         }
     };
 

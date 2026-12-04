@@ -12,6 +12,7 @@
  * The exit code is the verdict: `EXIT_FAILURE` if a single check fails.
  */
 
+#include <algorithm>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -250,6 +251,37 @@ zeta
               "a lambda for blocks gets all - block 1 selected, prepared, solved");
     }
 
+    /* --- `test_prepare_parts` --- A preparation for one part, or for each - run only if the part is not skipped. */
+    void test_prepare_parts() {
+        print_function_header();
+
+        const Puzzle numbers{.data = "3\n1\n2\n"sv, .part1 = 6, .part2 = 3};
+        const auto total{[](const vector<Number>& all) { return all | sum; }};
+        const auto largest{[](const vector<Number>& all) { return std::ranges::max(all); }};
+        const auto count{[](const Lines& all) { return static_cast<Number>(all.size()); }};
+        const auto toNumbersOf{[](const Lines& all) { return all | toNumbers; }};
+
+        check(numbers.prepare1(toNumbersOf).solve(total, count), "part 1 prepared, part 2 gets the lines");
+        check(numbers.prepare(toNumbersOf)
+                  .prepare2([](const vector<Number>& all) { return all | sorted(std::ranges::greater{}); })
+                  .solve(total, [](const vector<Number>& all) { return all[0]; }),
+              "common, and on top of it part 2's own");
+        check(numbers.prepare1(toNumbersOf).prepare2(toNumbersOf).solve(total, largest), "each part its own");
+
+        bool prepared{false};
+        const Puzzle skipped{.data = "3\n1\n2\n"sv, .part1 = 6, .part2 = -1};
+        check(skipped.prepare(toNumbersOf)
+                  .prepare2([&prepared](const vector<Number>& all) {
+                      prepared = true;
+                      return all;
+                  })
+                  .solve(total, largest),
+              "part 2 skipped");
+        check(!prepared, "a skipped part is not even prepared");
+        // numbers.prepare1(toNumbersOf).prepare(toNumbersOf);      // compiler error: the common one comes first
+        // numbers.prepare1(toNumbersOf).prepare1(toNumbersOf);     // compiler error: part 1 is prepared already
+    }
+
     /* --- `test_board` --- Positions with arithmetic; a board that knows what is on it and what is off it. */
     void test_board() {
         print_function_header();
@@ -442,6 +474,7 @@ int main() {
     test_solve();
     test_prepare();
     test_input();
+    test_prepare_parts();
     test_board();
     test_block();
     test_line();

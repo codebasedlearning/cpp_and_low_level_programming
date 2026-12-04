@@ -87,7 +87,7 @@ namespace {
      * the lines into a lambda and call it right away, `[&] { ... }()`. It runs once, and the result initializes the
      * `const`.
      */
-    constexpr auto squares{[] {
+    constexpr auto squares{[] {         // [](){}()
         std::array<int, 10> result{};
         int i{0};
         for (int& r : result) {
