@@ -9,16 +9,16 @@
 #include <utility>
 #include <vector>
 #include <ranges>
-
-using std::cout, std::vector, std::pair, std::map, std::array, std::size_t, std::string, std::string_view, std::set;
-using std::operator""sv;
-using std::ranges::sort, std::views::filter, std::ranges::to, std::views::iota, std::views::transform;
+using std::cout, std::string, std::string_view, std::operator""sv;
+using std::size_t, std::vector, std::pair, std::map, std::array, std::set;
+using std::ranges::sort, std::ranges::to;
+using std::views::filter, std::views::iota, std::views::transform, std::views::join;
 
 #include "aoc/board.hpp"
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::Number, aoc::toString, aoc::toNumbers, aoc::Puzzle, aoc::Number, aoc::block, aoc::Lines;
-using aoc::Board, aoc::RC;
+using aoc::Number, aoc::Puzzle, aoc::Board, aoc::RC, aoc::Lines;
+using aoc::toString, aoc::toNumbers, aoc::block, aoc::line, aoc::sum;
 
 //---
 
@@ -79,14 +79,17 @@ b?g??
 // }
 
 // refactored
+// Input  0.192500000ms
+// Part 1 0.106709000ms
+// Prep 2 0.038083000ms
+// Part 2 0.148417000ms
 
 static bool fits(const string_view code, const size_t len) {
     string req_code(code.substr(0, len));
     for (size_t pos{len}; pos < code.size(); ++pos) {
-        char& c0{req_code[pos % len]};
         const auto c{code[pos]};
         if (c == '?') continue;
-        if (c0 == '?') c0 = c;                                  // c is required here
+        if (char& c0{req_code[pos % len]}; c0 == '?') c0 = c;                                  // c is required here
         else if (c0 != c) return false;
     }
     return true;
@@ -99,14 +102,14 @@ static size_t shortest_period(const string_view code) {
     return code.size();
 }
 
-// ...
+// sum the shortest period over all codes
 static Number part1(const Lines& codes) {
-    return codes | std::views::transform(shortest_period) | aoc::sum;
+    return codes | transform(shortest_period) | sum;
 }
 
-// ...
-static Number part2(const Lines& codes) {
-    return codes | std::views::transform(shortest_period) | aoc::sum;
+// same, but basically only one code (20000 chars)
+static Number part2(const string& code) {
+    return static_cast<Number>(shortest_period(code));
 }
 
 int main() {
@@ -115,8 +118,9 @@ int main() {
 
     puzzles[sample]
         .intro(day,sample)
-        // .prepare1([](const Lines& lines) { return lines; })
-        .prepare2([](const Lines& lines) { return Lines{lines | std::views::join | to<string>()}; })
+        // .prepare1([](const Lines& lines) { return lines; })                                  // ident
+        // .prepare2([](const Lines& lines) { return Lines{lines | join | to<string>()}; })     // as Lines before
+        .prepare2([](const Lines& lines) { return lines | join | to<string>(); })
         .solve(part1, part2);
 
     return 0;

@@ -67,13 +67,13 @@ const array puzzles{
 // are taken into account.
 // Pairs are ordered, but we omit to optimize the inner loop any further for sake of simplicity.
 template <typename Select>
-static Number count_squares(const Board& grid, const Select selected) {
+static Number count_squares(const Board& board, const Select selected) {
     Number squares{0};
-    for (const auto trees{grid.positionsOf('#')}; const RC a: trees) {
+    for (const auto trees{board.positionsOf('#')}; const RC a: trees) {
         for (const RC b: trees) {
             const RC edge{b-a};
             if (!selected(edge)) continue;
-            if (const RC side{edge.turned()}; grid.is(a+side, '#') && grid.is(b+side, '#')) {
+            if (const RC side{edge.turned()}; board.is(a+side, '#') && board.is(b+side, '#')) {
                 ++squares;
             }
         }
@@ -82,13 +82,13 @@ static Number count_squares(const Board& grid, const Select selected) {
 }
 
 // squares along the grid
-static Number part1(const Board& grid) {
-    return count_squares(grid, [](const RC edge) { return edge.row == 0 && edge.col > 0; });
+static Number part1(const Board& board) {
+    return count_squares(board, [](const RC edge) { return edge.row == 0 && edge.col > 0; });
 }
 
 // all squares, also turned
-static Number part2(const Board& grid) {
-    return count_squares(grid, [](const RC edge) { return edge.row >= 0 && edge.col > 0; });
+static Number part2(const Board& board) {
+    return count_squares(board, [](const RC edge) { return edge.row >= 0 && edge.col > 0; });
 }
 
 int main() {

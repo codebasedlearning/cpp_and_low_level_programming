@@ -5,18 +5,20 @@
 #include <array>
 #include <filesystem>
 #include <map>
+#include <set>
 #include <utility>
 #include <vector>
-
-using std::cout, std::vector, std::pair, std::map, std::array, std::size_t;
-using std::operator""sv;
-using std::ranges::sort;
+#include <ranges>
+using std::cout, std::string, std::string_view, std::operator""sv;
+using std::size_t, std::vector, std::pair, std::map, std::array, std::set;
+using std::ranges::sort, std::ranges::to;
+using std::views::filter, std::views::iota, std::views::transform, std::views::join;
 
 #include "aoc/board.hpp"
 #include "aoc/pipes.hpp"
 #include "aoc/puzzle.hpp"
-using aoc::Number, aoc::toString, aoc::toNumbers, aoc::Puzzle, aoc::Number, aoc::block, aoc::Lines;
-using aoc::Board, aoc::RC;
+using aoc::Number, aoc::Puzzle, aoc::Board, aoc::RC, aoc::Lines;
+using aoc::toString, aoc::toNumbers, aoc::block, aoc::line, aoc::sum;
 
 //---
 
