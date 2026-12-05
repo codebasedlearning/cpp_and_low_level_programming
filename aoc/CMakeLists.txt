@@ -12,6 +12,7 @@ add_aoc_day(day01)
 add_aoc_day(day02)
 add_aoc_day(day03)
 add_aoc_day(day04)
+add_aoc_day(day05)
 
 add_executable(aoc_tests tests/aoc_tests.cpp)
 
