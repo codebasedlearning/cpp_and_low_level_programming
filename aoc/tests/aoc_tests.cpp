@@ -14,10 +14,12 @@
 
 #include <algorithm>
 #include <iostream>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
 #include <utility>
+#include <variant>
 #include <type_traits>
 #include <ranges>
 #include <filesystem>
@@ -28,7 +30,9 @@
 #include <source_location>
 #include <cstdlib>
 #include <cbl/printing.hpp>
-#include <aoc/board.hpp>
+#include <aoc/algo.hpp>
+#include <aoc/graph.hpp>
+#include <aoc/grid.hpp>
 #include <aoc/input.hpp>
 #include <aoc/pipes.hpp>
 #include <aoc/puzzle.hpp>
@@ -38,7 +42,7 @@ using std::operator""sv;                    // the literal "..."sv is a string_v
 using aoc::Number, aoc::Lines, aoc::Blocks;
 using aoc::readData, aoc::readDataAsBlocks, aoc::split, aoc::toNumber, aoc::Puzzle;
 using aoc::block, aoc::line, aoc::asNumbers, aoc::toNumbers, aoc::toStrings, aoc::toVector, aoc::sorted, aoc::sum;
-using aoc::toString;
+using aoc::toString, aoc::numbersIn;
 
 
 /* ---- Content ---- */
@@ -191,7 +195,7 @@ zeta
               "a missing file: 'readData: cannot open ...'");
 
         const Puzzle numbers{.data = "1\n2\n"sv, .part1 = 3, .part2 = 0};
-        check((numbers.read() | toNumbers | sum) == numbers.part1, "data and expected answer");
+        check(aoc::matches(numbers.read() | toNumbers | sum, numbers.part1), "data and expected answer");
         // const Puzzle::Source bare{"day01.txt"};      // compiler error: a file or a text?
     }
 
@@ -282,6 +286,28 @@ zeta
         // numbers.prepare1(toNumbersOf).prepare1(toNumbersOf);     // compiler error: part 1 is prepared already
     }
 
+    /* --- `test_answers` --- A number or a text, expected and given; any integer type counts as a number. */
+    void test_answers() {
+        print_function_header();
+
+        using aoc::Answer, aoc::matches, aoc::unknown;
+        const Puzzle mixed{.data = "abc\n"sv, .part1 = 3, .part2 = "cba"};
+        check(std::holds_alternative<Number>(mixed.part1) && std::holds_alternative<string>(mixed.part2),
+              ".part1 = 3 is a number, .part2 = \"cba\" a text");
+        check(std::holds_alternative<Number>(Answer{0}), "a plain 0 is a number - not a null pointer");
+        const Puzzle with_extra{.data = "abc\n"sv, .part1 = 3, .part2 = -1, .extra = "1:47,30"};
+        check(mixed.extra.empty() && with_extra.extra == "1:47,30", "extra: empty unless given");
+        check(matches(std::size_t{3}, mixed.part1) && matches(3, mixed.part1), "size_t and int count as numbers");
+        check(matches(string{"cba"}, mixed.part2) && matches("cba"sv, mixed.part2), "string and string_view as text");
+        check(!matches(string{"3"}, mixed.part1) && !matches(3, Answer{"3"}), "a text is no number, and vice versa");
+        check(unknown(Answer{-1}) && !unknown(Answer{"-1"}), "-1 is unknown - the text \"-1\" is not");
+
+        const auto reversed{[](const Lines& all) { return string{all[0].rbegin(), all[0].rend()}; }};
+        const auto length{[](const Lines& all) { return all[0].size(); }};
+        check(mixed.solve(length, reversed), "part 1 a size_t, part 2 a string");
+        // mixed.solve(length, [](const Lines&) { return 2.5; });     // compiler error: a number or a text
+    }
+
     /* --- `test_board` --- Positions with arithmetic; a board that knows what is on it and what is off it. */
     void test_board() {
         print_function_header();
@@ -292,6 +318,7 @@ zeta
         check(b - a == RC{2, 3} && a + (b - a) == b, "b - a is the step from a to b, a + step is b");
         check(RC{0, 1}.turned() == RC{1, 0} && RC{1, 0}.turned() == RC{0, -1}, "turned: right to down, down to left");
         check(RC{0, 1}.turned().turned().turned().turned() == RC{0, 1}, "four turns: the same step");
+        check(3 * RC{0, 1} == RC{0, 3} && a + 2 * (b - a) == RC{5, 8}, "k * step: k steps");
 
         const Board board{Lines{"#.", ".#", "##"}};
         check(board.rows() == 3 && board.cols() == 2 && board[2, 0] == '#' && board[RC{0, 1}] == '.', "size, cells");
@@ -299,6 +326,64 @@ zeta
               "is: false off the board - right of it, above it");
         check(board.positionsOf('#') == vector<RC>{{0, 0}, {1, 1}, {2, 0}, {2, 1}}, "positionsOf: row by row");
         check(Board{Lines{}}.cols() == 0 && Board{Lines{}}.positionsOf('#').empty(), "an empty board: no columns");
+        check_throws<std::invalid_argument>([] { Board{Lines{"##", "#"}}; }, "lines must be equal");
+
+        aoc::Grid<int> ids{2, 3, -1};
+        ids[1, 2] = 7;
+        check(ids.rows() == 2 && ids.cols() == 3 && ids[RC{1, 2}] == 7 && ids.positionsOf(-1).size() == 5,
+              "a Grid<int>: 2 rows, 3 cols, filled with -1, one set");
+        check(board.neighbours(RC{0, 0}) == vector<RC>{{0, 1}, {1, 0}}, "neighbours of a corner: only 2 on the grid");
+        check(board.neighbours(RC{1, 0}, true).size() == 5, "with diagonals: 5 of 8 around the middle of an edge");
+    }
+
+    /* --- `test_graph` --- A graph of nodes, and steps from a start - in a graph, and in a maze on a grid. */
+    void test_graph() {
+        print_function_header();
+
+        using aoc::Graph, aoc::Board, aoc::RC, aoc::distancesFrom;
+        Graph<int> g{};
+        g.addEdge(1, 2);
+        g.addEdge(2, 3);
+        g.addEdge(3, 1);
+        g.addEdge(3, 4);
+        g.addArc(4, 5);
+        check(g.size() == 5 && g.degree(3) == 3 && g.degree(5) == 0, "5 nodes, 3 has 3 neighbours, 5 none (arc)");
+        check(distancesFrom(g, 1) == std::map<int, int>{{1, 0}, {2, 1}, {3, 1}, {4, 2}, {5, 3}}, "steps from 1");
+        check(distancesFrom(g, vector{1, 4}).at(3) == 1 && distancesFrom(g, 5).size() == 1,
+              "from 1 and 4 at once; from 5 nowhere - the arc goes one way");
+
+        const Board maze{Lines{"S.#", ".##", "..E"}};
+        const auto open{[&maze](const RC at) {
+            return maze.neighbours(at) | std::views::filter([&maze](const RC n) { return maze[n] != '#'; });
+        }};
+        const auto steps{distancesFrom(open, RC{0, 0})};
+        check(steps.at(RC{2, 2}) == 4 && !steps.contains(RC{0, 2}), "a maze: 4 steps to E, the walls never reached");
+    }
+
+    /* --- `test_solve_linear` --- */
+    void test_solve_linear() {
+        print_function_header();
+
+        using aoc::Point2D, aoc::gaussianElimination, aoc::magnitude;
+        using Matrix = vector<vector<double>>;
+        const auto near{[](const auto a, const auto b) { return magnitude(a - b) < 1e-9; }};
+
+        const auto x{gaussianElimination(Matrix{{2, 1, -1}, {-3, -1, 2}, {-2, 1, 2}}, vector<double>{8, -11, -3})};
+        check(x.size() == 3 && x[0] && x[1] && x[2] && near(*x[0], 2.0) && near(*x[1], 3.0) && near(*x[2], -1.0),
+              "3 equations, 3 unknowns, double: 2, 3, -1");
+
+        const auto p{gaussianElimination(Matrix{{1, 0, 0}, {0, 1, -1}, {2, 0, 0}},
+                                         vector<Point2D>{{5, 5}, {1, 0}, {10, 10}})};
+        check(p[0] && near(*p[0], Point2D{5, 5}) && !p[1] && !p[2],
+              "Point2D: x0 = (5,5) determined, x1 - x2 = (1,0) leaves both free; a repeated equation is fine");
+
+        check(near(Point2D{1, 2} + 2 * Point2D{3, 4} - Point2D{1, 1} / 0.5, Point2D{5, 8}), "Point2D: +, *, -, /");
+
+        check_throws<std::runtime_error>(
+            [] { (void)gaussianElimination(Matrix{{1}, {1}}, vector<Point2D>{{1, 1}, {2, 2}}); },
+            "x0 = (1,1) and x0 = (2,2) contradict each other");
+        check_throws<std::invalid_argument>([] { (void)gaussianElimination(Matrix{{1}}, vector<double>{1, 2}); },
+                                            "2 right-hand sides for 1 equation");
     }
 
     /* --- `test_block` --- */
@@ -358,6 +443,20 @@ zeta
         check_throws<std::invalid_argument>([] { toNumber(""); }, "'' throws");
         check_throws<std::invalid_argument>([] { toNumber("+-3"); }, "'+-3' throws");
         check_throws<std::out_of_range>([] { toNumber("9223372036854775808"); }, "one more throws out_of_range");
+    }
+
+    /* --- `test_numbers_in` --- */
+    void test_numbers_in() {
+        print_function_header();
+
+        check(numbersIn("B is +17,-161 from A") == vector<Number>{17, -161}, "signs: + and -");
+        check(numbersIn("A is at 10606,13707") == vector<Number>{10606, 13707}, "two, separated by a comma");
+        check(numbersIn("Password start: 60") == vector<Number>{60}, "one, at the end");
+        check(numbersIn("12abc34") == vector<Number>{12, 34} && numbersIn("3-4") == vector<Number>{3, -4},
+              "at the start, glued to letters; '3-4' is 3 and -4");
+        check(numbersIn("x-1") == vector<Number>{-1}, "a '-' in a word counts as a sign - trusting");
+        check(numbersIn("").empty() && numbersIn("no digits - +").empty(), "none");
+        check_throws<std::out_of_range>([] { (void)numbersIn("id 99999999999999999999"); }, "too large: throws");
     }
 
     /* --- `test_to_numbers` --- */
@@ -475,11 +574,15 @@ int main() {
     test_prepare();
     test_input();
     test_prepare_parts();
+    test_answers();
     test_board();
+    test_graph();
+    test_solve_linear();
     test_block();
     test_line();
     test_split();
     test_to_number();
+    test_numbers_in();
     test_to_numbers();
     test_to_strings();
     test_pipes();

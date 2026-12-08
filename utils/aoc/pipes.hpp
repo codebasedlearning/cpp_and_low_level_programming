@@ -18,18 +18,6 @@
 #include <vector>
 #include <aoc/input.hpp>
 
-/*
- * Pipelines on what `readData` has read:
- *
- *      const auto nums{readData(input) | toNumbers};                           // vector<Number>
- *      const auto total{readData(input) | asNumbers | sum};                    // Number
- *      const auto rules{readDataAsBlocks(input) | block(1)};                   // Lines
- *      const auto program{readData(input) | line(0)};                          // string - the first line
- *      const auto row{split(line) | toNumbers | sorted};                       // the numbers within one line, sorted
- *      const auto words{split(line) | toStrings};                              // owning - the line may go
- *      const auto all{readDataAsBlocks(input) | std::views::join | toStrings};        // the lines of all blocks
- *      cout << toString(row) << '\n';                                          // [1,2,3]
- */
 namespace aoc {
 
     using std::string, std::string_view, std::vector;
@@ -204,7 +192,7 @@ namespace aoc {
         Number operator()(R&& range) const {
             Number total{0};
             for (auto&& element : range) {
-                total += static_cast<Number>(element);    // explicit: only an unsigned 64-bit value could change
+                total += static_cast<Number>(element);    // explicit: changes only unsigned values beyond Number
             }
             return total;
         }

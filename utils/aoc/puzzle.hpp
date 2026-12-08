@@ -8,6 +8,7 @@
 #include <format>
 #include <iostream>
 #include <ranges>
+#include <string>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -15,25 +16,15 @@
 #include <aoc/input.hpp>
 
 /*
- * A puzzle: its data - the example of the puzzle as a text in the code, or a file - and the answers it should
- * give, -1 while they are unknown. A day goes in three steps, each measured: `input` selects from the data what is
- * needed, `prepare` builds what the parts need from it, `solve` runs both parts and checks them.
- *
- *      puzzle.input([](const Lines& all) { return all | line(0); }).solve(part1, part2);    // one line, as it is
+ * A puzzle, e.g.
+ *      puzzle.input([](const Lines& all) { return all | line(0); }).solve(part1, part2);
  *      puzzle.input([](Blocks all) { return std::move(all) | block(1); }).prepare(...).solve(part1, part2);
- *      puzzle.prepare([](Lines all) { return Board{std::move(all)}; }).solve(part1, part2);  // input: the lines
- *      puzzle.solve(part1, part2);                                                           // the lines, as they are
+ *      puzzle.prepare([](Lines all) { return Board{std::move(all)}; }).solve(part1, part2);
+ *      puzzle.solve(part1, part2);
  *
  * If the parts need different data, each can get a preparation of its own - on top of the common one, if any:
- *
  *      puzzle.prepare(codesOf).prepare2([](const Codes& c) { return gridOf(c); }).solve(part1, part2);
  *      puzzle.prepare1([](const Lines& l) { ... }).prepare2([](const Lines& l) { ... }).solve(part1, part2);
- *
- * A part's preparation runs right before the part, measured on a line of its own - and not at all if the part is
- * skipped. Both read the common data, so they get it as `const&`.
- *
- * Every step owns what it returns: the step before is gone afterwards. So a step returns values - a reference is
- * copied, a view is a compiler error.
  */
 
 namespace aoc {
@@ -44,16 +35,41 @@ namespace aoc {
     template <typename Data, typename Prepare1 = NoPrepare, typename Prepare2 = NoPrepare>
     struct Prepared;
 
+    // An expected answer: a number or a text - `.part1 = 1657`, `.part2 = "47,30"`; -1 while unknown
+    using Answer = std::variant<Number, std::string>;
+
+    [[nodiscard]] inline bool unknown(const Answer& expected) {
+        return std::holds_alternative<Number>(expected) && std::get<Number>(expected) == -1;
+    }
+
+    template <typename T>
+    [[nodiscard]] bool matches(const T& answer, const Answer& expected) {
+        static_assert(std::integral<T> || std::convertible_to<const T&, string_view>,
+                      "a part returns a number or a text");
+        if constexpr (std::integral<T>) {                           // a number for a text: no match
+            const auto* const wanted{std::get_if<Number>(&expected)};
+            return wanted != nullptr && std::cmp_equal(answer, *wanted);  // also for a size_t, without a sign trap
+        } else {                                                    // a text for a number: no match
+            const auto* const wanted{std::get_if<std::string>(&expected)};
+            return wanted != nullptr && string_view{answer} == *wanted;
+        }
+    }
+
+    inline std::ostream& operator<<(std::ostream& os, const Answer& answer) {
+        std::visit([&os](const auto& value) { os << value; }, answer);
+        return os;
+    }
+
     struct Puzzle {
         // a text - the example of a puzzle - or a file
         using Source = std::variant<string_view, std::filesystem::path>;
 
         Source data;
-        Number part1;
-        Number part2;
+        Answer part1;
+        Answer part2;
+        string extra{};
 
         [[nodiscard]] Puzzle intro(const size_t day, const size_t sample) const {
-            //constexpr auto sample{0};
             std::cout << "AOC Day " << day << " – Sample " << sample << '\n';
             return *this;
         }
@@ -135,19 +151,18 @@ namespace aoc {
             std::cout << step << " | " << std::format("{:.9f}", elapsed.count()) << "ms\n";
         }
 
-        // runs `solve` on `input`, measures it, and reports - skipped if the expected answer is -1
+        // runs `solve` on `input`, measures it, and reports - skipped if the expected answer is unknown
         template <typename Input, typename Solve>
-        static bool check(const string_view part, const Input& input, Solve solve, const Number expected) {
-            if (expected == -1) {
+        static bool check(const string_view part, const Input& input, Solve solve, const Answer& expected) {
+            if (unknown(expected)) {
                 return true;
             }
             const auto start{std::chrono::steady_clock::now()};
-            const Number answer{solve(input)};
+            const auto answer{solve(input)};                        // a number or a text, see `matches`
             const std::chrono::duration<double, std::milli> elapsed{std::chrono::steady_clock::now() - start};
-            const bool ok{answer == expected};
+            const bool ok{matches(answer, expected)};
             std::cout << part << ": " << answer;
             if (ok) {
-                //std::cout << " [ok, " << elapsed.count() << " ms]\n";
                 std::cout << " | ok | " << std::format("{:.9f}", elapsed.count()) << "ms\n";
             } else {
                 std::cout << " | wrong, expected " << expected << "\n";
@@ -201,11 +216,11 @@ namespace aoc {
     private:
         template <typename Prepare, typename Solve>
         bool solvePart(const string_view part, const string_view step, const Prepare& make, Solve solve,
-                       const Number expected) const {
+                       const Answer& expected) const {
             if constexpr (std::same_as<Prepare, NoPrepare>) {
                 return Puzzle::check(part, data, solve, expected);
             } else {
-                if (expected == -1) {
+                if (unknown(expected)) {
                     return true;                                    // skipped: not even prepared
                 }
                 using Owned = std::remove_cvref_t<std::invoke_result_t<const Prepare&, const Data&>>;

@@ -1,26 +1,8 @@
 // (C) A.Voß, a.voss@fh-aachen.de, info@codebasedlearning.dev
 
-#include <iostream>
-#include <algorithm>
-#include <array>
-#include <filesystem>
-#include <map>
-#include <utility>
-#include <vector>
-
-using std::cout, std::vector, std::pair, std::map, std::array, std::size_t;
-using std::operator""sv;
-using std::ranges::sort;
-
-#include "aoc/board.hpp"
-#include "aoc/pipes.hpp"
-#include "aoc/puzzle.hpp"
-using aoc::Number, aoc::toString, aoc::toNumbers, aoc::Puzzle, aoc::Number, aoc::block, aoc::Lines;
-using aoc::Board, aoc::RC;
+#include "aoc/aoc.hpp"
 
 //---
-
-const std::filesystem::path data_dir{AOC_DAY_DIR};
 
 const array puzzles{
     Puzzle{.data = data_dir / "input.txt", .part1 = 380, .part2 = 1980},    // sample 0
@@ -67,13 +49,13 @@ const array puzzles{
 // are taken into account.
 // Pairs are ordered, but we omit to optimize the inner loop any further for sake of simplicity.
 template <typename Select>
-static Number count_squares(const Board& board, const Select selected) {
+static Number countSquares(const Board& board, const Select selected) {
     Number squares{0};
-    for (const auto trees{board.positionsOf('#')}; const RC a: trees) {
-        for (const RC b: trees) {
-            const RC edge{b-a};
+    for (const auto trees{board.positionsOf('#')}; const RC a : trees) {
+        for (const RC b : trees) {
+            const RC edge{b - a};
             if (!selected(edge)) continue;
-            if (const RC side{edge.turned()}; board.is(a+side, '#') && board.is(b+side, '#')) {
+            if (const RC side{edge.turned()}; board.is(a + side, '#') && board.is(b + side, '#')) {
                 ++squares;
             }
         }
@@ -83,21 +65,28 @@ static Number count_squares(const Board& board, const Select selected) {
 
 // squares along the grid
 static Number part1(const Board& board) {
-    return count_squares(board, [](const RC edge) { return edge.row == 0 && edge.col > 0; });
+    return countSquares(board, [](const RC edge) { return edge.row == 0 && edge.col > 0; });
 }
 
 // all squares, also turned
 static Number part2(const Board& board) {
-    return count_squares(board, [](const RC edge) { return edge.row >= 0 && edge.col > 0; });
+    return countSquares(board, [](const RC edge) { return edge.row >= 0 && edge.col > 0; });
 }
 
+/*
+AOC Day 3 – Sample 0
+Input   | 0.106792000ms
+Prepare | 0.012000000ms
+Part 1: 380 | ok | 1.132917000ms
+Part 2: 1980 | ok | 3.119750000ms
+*/
 int main() {
     constexpr auto day{3};
     constexpr auto sample{0};
 
     puzzles[sample]
-        .intro(day,sample)
-        .prepare([](Lines lines) { return Board{std::move(lines)}; })
+        .intro(day, sample)
+        .prepare([](const Lines& lines) { return Board{lines}; })
         .solve(part1, part2);
 
     return 0;

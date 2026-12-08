@@ -1,25 +1,9 @@
 // (C) A.Voß, a.voss@fh-aachen.de, info@codebasedlearning.dev
 
-#include <iostream>
-#include <algorithm>
-#include <array>
 #include <cassert>
-#include <filesystem>
-#include <map>
-#include <utility>
-#include <vector>
-
-using std::cout, std::vector, std::pair, std::map, std::array;
-using std::operator""sv;
-using std::ranges::sort;
-
-#include "aoc/pipes.hpp"
-#include "aoc/puzzle.hpp"
-using aoc::Number, aoc::Lines, aoc::toString, aoc::toNumbers, aoc::Puzzle;
+#include "aoc/aoc.hpp"
 
 //---
-
-const std::filesystem::path data_dir{AOC_DAY_DIR};
 
 const array puzzles{
     Puzzle{.data = data_dir / "input.txt", .part1 = 65837772, .part2 = 49776384},
@@ -37,35 +21,42 @@ const array puzzles{
 
 //---
 
-using frequencies = vector<pair<Number, Number>>;
+using Frequencies = vector<pair<Number, Number>>;               // (value, count)
 
-static frequencies frequenciesOf(const vector<Number>& numbers) {
+static Frequencies frequenciesOf(const vector<Number>& numbers) {
     map<Number, Number> counts{};
     for (const Number x : numbers) {
         ++counts[x];
     }
-    frequencies result(counts.begin(), counts.end());
+    Frequencies result(counts.begin(), counts.end());
     sort(result, {}, [](const auto& p) { return pair{-p.second, p.first}; });
     return result;
 }
 
-static Number part1(const frequencies& f) {
+static Number part1(const Frequencies& f) {
     assert(f.size() >= 3);
     return f[0].first * f[1].first * f[2].first;
 }
 
-static Number part2(const frequencies& f) {
+static Number part2(const Frequencies& f) {
     assert(f.size() >= 3);
     const auto n{f.size()};
     return f[n - 1].first * f[n - 2].first * f[n - 3].first;
 }
 
+/*
+AOC Day 1 – Sample 0
+Input   | 0.108625000ms
+Prepare | 0.133833000ms
+Part 1: 65837772 | ok | 0.000042000ms
+Part 2: 49776384 | ok | 0.000000000ms
+*/
 int main() {
     constexpr auto day{1};
     constexpr auto sample{0};
 
     puzzles[sample]
-        .intro(day,sample)
+        .intro(day, sample)
         .prepare([](const Lines& lines) { return frequenciesOf(lines | toNumbers); })
         .solve(part1, part2);
 

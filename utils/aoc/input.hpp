@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <filesystem>
@@ -15,17 +16,7 @@
 #include <vector>
 
 /*
- * Reading puzzle input. An input is a text of lines in blocks, separated by blank lines - a text without a blank line
- * is one block:
- *
- *      alpha beta gamma                    block 0, lines with words
- *      delta epsilon
- *                                          <- a blank (or whitespace-only) line separates blocks
- *      1 2 3                               block 1, lines with a few numbers
- *      -7 800 9000
- *
- * `readDataAsBlocks` reads all blocks, from a file or from a text (the example of a puzzle); `readData` only the
- * first (or only) block - most puzzles have no more. Everything after that is a pipe, see `pipes.hpp`.
+ * Reading puzzle input.
  */
 
 namespace aoc {
@@ -87,6 +78,27 @@ namespace aoc {
             throw std::invalid_argument{"to_number: '" + string{text} + "' is not a number"};
         }
         return value;
+    }
+
+    // All integers in a text, with their signs - "B is +17,-161 from A" -> {17, -161}. A '+' or '-'
+    // right before a digit is always taken as the sign, also in a word like "x-1" -> {-1}
+    inline vector<Number> numbersIn(const string_view text) {
+        constexpr string_view digits{"0123456789"};
+        vector<Number> numbers{};
+        std::size_t pos{0};
+        while (true) {
+            std::size_t first{text.find_first_of(digits, pos)};
+            if (first == string_view::npos) {
+                break;
+            }
+            const std::size_t last{std::min(text.find_first_not_of(digits, first), text.size())};
+            if (first > pos && (text[first - 1] == '-' || text[first - 1] == '+')) {
+                --first;
+            }
+            numbers.push_back(toNumber(text.substr(first, last - first)));
+            pos = last;
+        }
+        return numbers;
     }
 
     // reading - from the bottom up: a file into a text, a text into lines, lines into blocks
