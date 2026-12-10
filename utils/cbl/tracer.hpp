@@ -5,6 +5,7 @@
 
 #include <iostream>                         // cout
 #include <string>                           // string
+#include <utility>
 
 /*
  * An object that reports its birth and its death, with its address - a probe for the snippets about memory:
@@ -20,21 +21,27 @@
  */
 class tracer {
 public:
-    explicit tracer(const std::string& name) : name_{name} {
-        std::cout << " T| - '" << name_ << "' constructed at " << this << '\n';
+    explicit tracer() : tracer{this_thread_name(),true} { }
+
+    explicit tracer(std::string name, const bool show_ts_p=false) : name_{std::move(name)}, show_ts{show_ts_p} {
+        std::cout << (show_ts ? ts() : "")
+                  << " T| - '" << name_ << "' constructed at " << this << '\n';
     }
 
     ~tracer() {
-        std::cout << " T| - '" << name_ << "' destroyed at " << this << '\n';
+        std::cout << (show_ts ? ts() : "")
+                  << " T| - '" << name_ << "' destroyed at " << this << '\n';
     }
 
     tracer(const tracer&) = delete;                     // and so no move either: it falls back to the deleted copy
     tracer& operator=(const tracer&) = delete;
 
     [[nodiscard]] const std::string& name() const { return name_; }
+    std::string& name() { return name_; }
 
 private:
     std::string name_;
+    bool show_ts;
 };
 
 #endif // CBL_TRACER_HPP

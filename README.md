@@ -79,7 +79,7 @@ What it does, which CLion version it needs and how to install it:
 - [Unit 0x07 – Sugar Coated](0x07/README.md): a+b = b+a, or not?
 - [Unit 0x08 – The Price of Virtual](0x08/README.md): More pointers? Really?
 - [Unit 0x09 – Functions to Go](0x09/README.md): What is `[]{}()`? Seriously?
-- [Unit 0x0a](0x0a/README.md)
+- [Unit 0x0a – Many Hands](0x0a/README.md): Threads and more.
 
 ## Feedback
 

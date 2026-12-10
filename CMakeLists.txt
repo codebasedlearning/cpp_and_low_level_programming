@@ -21,7 +21,7 @@ add_subdirectory(0x06)
 add_subdirectory(0x07)
 add_subdirectory(0x08)
 add_subdirectory(0x09)
-#add_subdirectory(0x0a)
+add_subdirectory(0x0a)
 #add_subdirectory(0x0b)
 #add_subdirectory(0x0c)
 

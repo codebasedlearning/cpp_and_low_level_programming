@@ -3,110 +3,111 @@
 // One solution for task 'Granite Falls', see ../tasks.md. Measure as Release.
 
 #include <iostream>
+#include <iomanip>                          // for setprecision
 #include <vector>
 #include <thread>
-#include <atomic>
 #include <mutex>
+#include <functional>
 #include <cstdlib>
 #include <cbl/stopwatch.hpp>                // in your project: a copy of `stopwatch.hpp`
 
-using std::cout, std::vector, std::thread, std::atomic, std::mutex, std::lock_guard;
+using std::cout, std::vector, std::thread, std::mutex, std::lock_guard, std::scoped_lock, std::function;
 
-constexpr int n{10'000'000};
+/*
+ * The trapezoidal rule of unit 0x09, as it was: the area below `f` in [a, b], with `n` steps - the border values
+ * count half, the inner ones `f(a + i*h)`, i = 1 ... n-1, count fully.
+ */
+double integrate(const function<double(double)>& f, const double a, const double b, const int n) {
+    const double h{(b - a) / n};
+    double sum{(f(a) + f(b)) / 2.0};
+    for (int i{1}; i < n; ++i) {
+        sum += f(a + i * h);
+    }
+    return sum * h;
+}
 
-// (a) a plain `int` - a data race. Our runs, x86-64 Linux: as Debug somewhere between 10 and 11 million of 20
-// million; as Release 20 million, because the loop became one `add` of n (see the session) - the race is still there.
-// int plain{0};
-// void count_plain() {
-//     for (int i{0}; i < n; ++i) {
-//         ++plain;
-//     }
-// }
+// The sum of the inner values, for all threads - and the mutex that protects it.
+mutex sum_mutex;
+double sum{0.0};
 
-// (b)
-atomic<int> counter{0};
-
-void count_atomic() {
-    for (int i{0}; i < n; ++i) {
-        ++counter;
+// (A) Every step locks. `f` is computed before the lock - what needs no protection stays outside: the lock is held
+// only for the `+=`.
+void add_each_step(const function<double(double)>& f, const double a, const double h, const int first, const int last) {
+    for (int i{first}; i < last; ++i) {
+        const double y{f(a + i * h)};
+        const lock_guard lock{sum_mutex};
+        sum += y;
     }
 }
 
-// (c)
-mutex counter_mutex;
-int guarded{0};
-
-void count_locked() {
-    for (int i{0}; i < n; ++i) {
-        const lock_guard lock{counter_mutex};
-        ++guarded;
+// (B) A local sum, nothing shared - and one lock at the end. `scoped_lock` (C++17) is `lock_guard` for any number of
+// mutexes at once; for one, they are the same.
+void add_once(const function<double(double)>& f, const double a, const double h, const int first, const int last) {
+    double mine{0.0};
+    for (int i{first}; i < last; ++i) {
+        mine += f(a + i * h);
     }
+    const scoped_lock lock{sum_mutex};
+    sum += mine;
 }
 
-// (d)
-atomic<int> total{0};
+using worker = void (*)(const function<double(double)>&, double, double, int, int);
 
-void count_local() {
-    int mine{0};
-    for (int i{0}; i < n; ++i) {
-        ++mine;
+// The inner steps 1 ... n-1, split into `k` parts of (almost) equal size, one thread per part. The border values and
+// the `* h` are done by `main`'s thread, after `join`.
+double integrate_in_parallel(const worker w, const function<double(double)>& f, const double a, const double b,
+                             const int n, const int k) {
+    const double h{(b - a) / n};
+    sum = 0.0;
+    vector<thread> threads;
+    for (int t{0}; t < k; ++t) {
+        const int first{1 + static_cast<int>(static_cast<long long>(n - 1) * t / k)};
+        const int last{1 + static_cast<int>(static_cast<long long>(n - 1) * (t + 1) / k)};
+        threads.emplace_back(w, std::cref(f), a, h, first, last);
     }
-    total += mine;
-}
-
-// (e), extension
-atomic<int> relaxed{0};
-
-void count_relaxed() {
-    for (int i{0}; i < n; ++i) {
-        relaxed.fetch_add(1, std::memory_order_relaxed);
-    }
-}
-
-double run(void (*const f)(), const int threads) {
-    const stopwatch watch{};
-    vector<thread> workers;
-    for (int i{0}; i < threads; ++i) {
-        workers.emplace_back(f);
-    }
-    for (thread& t : workers) {
+    for (thread& t : threads) {
         t.join();
     }
-    return watch.elapsed_ms();
+    return (sum + (f(a) + f(b)) / 2.0) * h;     // after `join`: no other thread touches `sum` any more
 }
 
 int main() {
-    for (const int threads : {2, 4, 8}) {
-        counter = 0;
-        guarded = 0;
-        total = 0;
-        relaxed = 0;
-        const double atomic_ms{run(count_atomic, threads)};
-        const double locked_ms{run(count_locked, threads)};
-        const double local_ms{run(count_local, threads)};
-        const double relaxed_ms{run(count_relaxed, threads)};
-        cout << threads << " threads:\n";
-        cout << "  (b) atomic:  " << atomic_ms << " ms, " << counter << '\n';
-        cout << "  (c) mutex:   " << locked_ms << " ms, " << guarded << '\n';
-        cout << "  (d) local:   " << local_ms << " ms, " << total << '\n';
-        cout << "  (e) relaxed: " << relaxed_ms << " ms, " << relaxed << '\n';
+    cout << "hardware threads: " << thread::hardware_concurrency() << '\n' << std::setprecision(15);
+    const function<double(double)> cube{[](const double x) { return x * x * x; }};
+
+    for (const int n : {1'000, 10'000'000}) {
+        stopwatch watch{};
+        const double sequential{integrate(cube, 0.0, 1.0, n)};
+        cout << n << " steps\n  sequential:      " << sequential << ", " << watch.elapsed_ms() << " ms\n";
+        for (const int k : {1, 2, 4, 8}) {
+            watch.reset();
+            const double each_step{integrate_in_parallel(add_each_step, cube, 0.0, 1.0, n, k)};
+            const double each_step_ms{watch.elapsed_ms()};
+            watch.reset();
+            const double once{integrate_in_parallel(add_once, cube, 0.0, 1.0, n, k)};
+            const double once_ms{watch.elapsed_ms()};
+            cout << "  k=" << k << " (A) each step: " << each_step << ", " << each_step_ms << " ms\n"
+                 << "      (B) once:      " << once << ", " << once_ms << " ms\n";
+        }
     }
 
-    // The order: (d) - nothing shared during the loop, and as Release the loop is one `add` of n - then (b) and (e),
-    // then (c), far behind. Our runs, two threads, x86-64 Linux: (d) well below a millisecond, (b) and (e) about
-    // 275 ms, (c) about 1.2 s. Every doubling of the threads doubles (b), (c) and (e) - the same increments, and more
-    // fighting for one line. (d) does not care.
-    // The instructions, `-O2`:
-    // - (a) x86-64: `add DWORD PTR plain[rip], ...` once, outside a loop; ARM64: `ldr`, `add`, `str` - no `lock`,
-    //   nothing atomic.
-    // - (b) x86-64 gcc: `lock add DWORD PTR counter[rip], 1` in the loop (clang: `lock inc`); ARM64 gcc: a call of
-    //   `__aarch64_ldadd4_acq_rel` in the loop - with `-march=armv8.1-a`, `ldaddal`.
-    // - (c) `call pthread_mutex_lock`, the `add`, `call pthread_mutex_unlock` in the loop - the `lock cmpxchg` is
-    //   inside the library.
-    // - (d) no loop at all: the local count is `n`, and one `lock add` of it at the end.
-    // - (e) x86-64: the same `lock add` as (b) - x86 has no cheaper atomic add, so relaxed is not faster there. ARM64:
-    //   `__aarch64_ldadd4_relax`, or `ldadd` without the `al` - no acquire, no release. It may be a little faster
-    //   there; the cache line still travels between the cores.
+    // Our runs, Release, gcc 11 on ARM64 Linux (a VM on an Apple M chip, 4 cores) - and gcc 13 and clang 18 on x86-64
+    // Linux (2 cores), with the same story:
+    // - 1,000 steps: sequential about 5 us, every parallel version 40 us or more. Starting the threads costs more than
+    //   the whole integral - and the more threads, the more it costs.
+    // - 10 million steps: sequential 7.5 ms. (B) 4 ms with two threads, 2.2 ms with four - more than three times
+    //   faster; with eight, slower again: four cores, and threads that wait for one. (x86-64, two cores: from 27 ms
+    //   down to 13 to 17 ms.)
+    // - (A) is a disaster: six times slower already with one thread - lock and unlock, 10 million times, with nobody
+    //   waiting - and 40 times slower with two or more threads, 300 to 370 ms: they fight for the mutex and for the
+    //   cache line of `sum`, and a thread that finds the mutex taken goes to sleep (a futex) and must be woken. And the
+    //   `+=` runs one thread at a time anyway.
+    // - The numbers: the exact area is 0.25, and for x^3 the trapezoidal rule is off by exactly h^2/4 - 2.5e-7 with
+    //   1,000 steps. With 10 million steps that is 2.5e-15, smaller than what rounding does. (A) gives other last
+    //   digits in every run: the values are added in another order each time, and floating-point addition is not
+    //   associative. (B) gave the same digits for the same `k` in all our runs - `k` partial sums, each computed in a
+    //   fixed order - but not the same as the sequential sum, nor for another `k`. With more than two partial sums,
+    //   the order in which they arrive could change the last digit, too.
 
     return EXIT_SUCCESS;
 }

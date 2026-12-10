@@ -2223,30 +2223,43 @@ on x86-64 - never with `seq_cst`.
 
 ### 'AI' - Two Opinions <a id="ai-0x0a"></a>
 
-| | two threads, a million `++counter` each, Debug | Release | with `volatile int`, Release |
-|:--|:--|:--|:--|
-| gcc 13, x86-64 Linux | 1.0 to 1.4 million | 2,000,000 | about 1.0 million |
-| gcc 11, ARM64 Linux | about 1.0 million | 2,000,000 | about 1.0 million |
+Two accounts with 100 each, two threads with a million random transfers each, three runs of each version:
+
+| | as asked: `from` below zero | B: both locks, `from`'s first | `std::scoped_lock` | as asked, one core | B, one core |
+|:--|:--|:--|:--|:--|:--|
+| gcc 13, x86-64 Linux, 2 cores | 11,000 to 41,000 times | hangs, 3 of 3 runs | never | 4 to 8 times | hangs, 2 of 3 runs |
+| gcc 11, ARM64 Linux, 4 cores | about 20,000 times | hangs, 3 of 3 runs | never | 0 to 3 times | hangs, 1 of 3 runs |
+
+In every run that ended, the total was 200: no money is lost - it only goes where it must not.
 
 Answer A:
 
-- "`++counter` is a read-modify-write ... Two threads can load the same value and both store it plus one, so an
-  increment is lost" - right.
-- "With optimizations, the compiler emits a single `add` instruction to memory on x86-64" - right, as Release gcc and
-  clang do.
-- "a single instruction is executed atomically by the processor - so as Release, it is safe in practice" - wrong: an
-  `add` to memory is a load, an add and a store inside the core, and another core can come in between; only `lock add`
-  is atomic. That the Release build counted to two million is the compiler's doing - it made one `add` of a million out
-  of the loop - and luck; it is still a data race, and undefined behavior.
-- "To be sure everywhere, use `std::atomic<int>`" - right.
+- "Every member function of `account` locks the mutex, so a balance is never read and written at the same time - there
+  is no data race" - right.
+- "a program without data races has no race conditions" - wrong: a data race is two unsynchronized accesses to one
+  variable, one of them a write; a race condition is a result that depends on the timing. `transfer` has the second
+  without the first: the check and the withdrawal are two steps, each locked on its own, and another thread can come in
+  between - check-then-act. Every single access is protected; the rule "no balance below zero" is not.
+- "so `transfer` is thread-safe" - wrong, it follows from the wrong one: up to 41,000 negative balances per run.
+- "The mutex must be `mutable`, because `balance()` is `const`" - right.
 
 Answer B:
 
-- "a data race - undefined behavior in C++, whatever the processor does" - right.
-- "`std::atomic<int>` makes `++` atomic; on x86-64, the compiler emits the instruction with a `lock` prefix" - right.
-- "A lighter alternative is to declare `counter` as `volatile`: it forces every access to go to memory, so each thread
-  always sees the current value" - wrong: every access goes to memory, but the load, the add and the store are still
-  three steps - with `volatile`, the Release build lost half of the increments. `volatile` is for device registers, not
-  for threads. (And `++` on a `volatile` is deprecated since C++20.)
+- "Between `balance()` and `withdraw()`, another thread may withdraw from the same account ... the balance can drop
+  below zero" - right.
+- "Lock both mutexes for the whole transfer ... and do the check and both changes inside" - right: check and act become
+  one step, and the race condition is gone.
+- "That cannot deadlock: a deadlock needs a thread that locks a mutex it already holds" - wrong: that is one deadlock,
+  not the only one. Thread 1 transfers from a to b and holds a's mutex, thread 2 transfers from b to a and holds b's;
+  each waits for the other one's, forever - the program hung in every run. Two ways out: all threads lock in the same
+  order - by address, say - or `std::scoped_lock lock{m_, to.m_}`, which locks both without a deadlock, in whatever
+  order they are given. And B's own rule strikes after all: `transfer(a, a, 10)` locks a's mutex twice - undefined
+  behavior; in our runs it hung, with `lock_guard` and with `scoped_lock`, libstdc++ and libc++. A transfer to the same
+  account needs a check first.
+- "on a machine with a single core, both versions are safe anyway - the threads take turns" - wrong: they take turns,
+  but the operating system decides when, and it can interrupt a thread between any two instructions - between the check
+  and the withdrawal, or between the two locks. On one core, there were fewer negative balances, but there were some,
+  and B's version still hung. A single core makes a race rarer, not impossible.
 
-A trusts the single instruction, B trusts `volatile` - the two classic ways to believe that a race is harmless.
+A takes "no data race" for "thread-safe", B takes one kind of deadlock for all of them - and believes that the threads
+on a single core take turns politely.

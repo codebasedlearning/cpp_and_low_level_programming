@@ -29,13 +29,6 @@ Two threads, one `vector`:
   two threads lose an element, and one way in which they crash the program.
 - Protect the `vector` with a `std::mutex` and a `std::lock_guard`. Does it work now - every time?
 
-Extension:
-
-- If your toolchain has ThreadSanitizer (see the follow-up), build the unprotected version with it. What does it
-  report - and does it report the race even for `n = 3`?
-- Measure the protected version: one thread that appends `2n` numbers against two threads that append `n` each. Which is
-  faster, and why?
-
 <hr>
 
 ### 👉 Task 'Coldwall'
@@ -53,34 +46,25 @@ A sum, in parallel. Fill a `std::vector<int>` with 50 million random digits (0 t
 Extension:
 
 - A third way: one `std::atomic<long long>` for all threads, and every digit added to it with `+=`. How slow is it?
-- Where your library has parallel algorithms (see the follow-up): `std::reduce(std::execution::par, ...)`. And
-  `std::execution::seq`?
-- The old version of this task added up the numbers 1 to `n` directly, without a vector, in a loop per part. Try that
-  with gcc and with clang, as Release. Why does clang need no time at all, whatever `n` is? Look at the loop in Compiler
-  Explorer.
 
 <hr>
 
 ### 👉 Task 'Granite Falls'
 
-One counter, four ways. Two threads increment a counter 10 million times each:
+Implement the __trapezoidal rule__ from Unit 0x09 in a parallel fashion - the area of `x^3` in `[0,1.0]`, as there:
 
-- (a) a plain `int` - undefined behavior, but look at it anyway, as Debug and as Release;
-- (b) a `std::atomic<int>`;
-- (c) a plain `int`, protected by a `std::mutex`;
-- (d) each thread counts in a local variable, and adds its count to a `std::atomic<int>` once, at the end.
-- Predict the results, and the order of the times. Then measure, as Release.
-- Paste the four loops into Compiler Explorer, `-O2`, x86-64 gcc and ARM64 gcc. Which instruction does the increment in
-  each? Where is the `lock` - and what does ARM64 do instead?
-
-Extension:
-
-- (e) `fetch_add(1, std::memory_order_relaxed)` instead of `++`. Another instruction on x86-64? On ARM64? Faster?
-- Run (b) to (d) with 4 and with 8 threads.
+- `k` threads, each takes a part of the steps `1` to `n-1`. All of them add to one global `double sum`, protected by a
+  `std::mutex`; `main` adds the two border values and multiplies by `h` after `join`.
+- Lock in two ways: (A) each step adds its value to `sum` under a `std::lock_guard`; (B) each thread adds its values up
+  in a local variable, and locks once, at the end.
+- Measure both against the sequential version of unit 0x09, as Release, with 1,000 steps and with 10 million, and `k` =
+  1, 2, 4, 8. When do the threads pay off? What does (A) cost - with one thread, and with more?
 
 <hr>
 
-### 👉 Task 'Otter Bay'
+### 👉 Task 'Otter Bay' 
+
+**Work in progress.**
 
 A producer and two consumers:
 
@@ -100,39 +84,72 @@ Extension:
 
 ### 👉 Task 'Juniper Gate'
 
-Where the bytes of a thread are. Start four threads; each one reports:
+**Work in progress.**
 
-- the address of a local variable, of a `thread_local` variable, of a global variable, and of a block it allocates on
-  the heap itself;
-- `main` collects the addresses, prints them after `join` - and its own.
-- How far apart are the stacks? Where are the `thread_local`s, compared to the stacks? Which address is the same in all
-  threads? And the heap blocks: are they near `main`'s heap block, or somewhere else?
+A needle in a haystack, searched by `k` threads - and the first one that finds it keeps a `std::promise`:
+
+- Fill a `std::vector<int>` with 50 million random numbers from 0 to 999,999,999. The needle is 1,234,567,890 - it is
+  only where you put it: at 90 % of the vector.
+- Split the vector into `k` parts, and start one `std::jthread` per part. The thread that finds the needle calls
+  `set_value` with the index on one shared `std::promise<std::size_t>`. `main` waits at the `future`, and prints the
+  index as soon as it is there - while the other threads are still searching.
+- Stop the others, as in the session: the function takes a `std::stop_token` and looks at it every few thousand
+  elements; the destructor of a `jthread` asks it to stop.
+- Two needles, each near the beginning of another part: what happens when the second thread calls `set_value`, too?
+  Catch it, and print the message. Do you see it in every run?
+- No needle: who tells `main` that there is nothing to find? Hand the promise to the threads in a `std::shared_ptr`,
+  and let `main` drop its own. What does `get()` do when the last thread is done - and what happens if `main` keeps
+  its `shared_ptr`?
+- Measure against one `std::find` over the whole vector, as Release, with `k` = 1, 2, 4, 8. Why can it be more than
+  `k` times faster? Where would the needle have to be for the threads to gain nothing?
 
 Extension:
 
-- How deep can a recursion go? Write a recursive function with a local array of 1 KiB that prints its depth every 100
-  levels (with `std::endl` - the program will crash, and must print first). Call it in `main`, then - in a second run -
-  in a thread. Which one gets deeper, and by how much? Compare with a classmate on another platform.
+- Without a promise: one `std::async` per part, each returns the index, or -1. Measure it, too. What does `main` have
+  to wait for now - and what does a promise give you that the futures of `std::async` do not?
 
 <hr>
 
 ### 👉 Task 'AI' - Two Opinions
 
-Two answers to the question "Is `++counter` safe with two threads, on x86-64?", as an LLM might write them:
+Two answers to the question "Is this `transfer` thread-safe, when several threads move money between the same
+accounts?", as an LLM might write them:
 
-> **Answer A:** No. `++counter` is a read-modify-write: the value is loaded, incremented and stored. Two threads can
-> load the same value and both store it plus one, so an increment is lost. With optimizations, the compiler emits a
-> single `add` instruction to memory on x86-64, and a single instruction is executed atomically by the processor - so as
-> Release, it is safe in practice. To be sure everywhere, use `std::atomic<int>`.
+```cpp
+class account {
+public:
+    int balance() const { const std::lock_guard lock{m_}; return balance_; }
+    void deposit(const int amount) { const std::lock_guard lock{m_}; balance_ += amount; }
+    void withdraw(const int amount) { const std::lock_guard lock{m_}; balance_ -= amount; }
+private:
+    mutable std::mutex m_;
+    int balance_{0};
+};
 
-> **Answer B:** No. Two threads that access the same variable, one of them writing, without synchronization, are a data
-> race - undefined behavior in C++, whatever the processor does. `std::atomic<int>` makes `++` atomic; on x86-64, the
-> compiler emits the instruction with a `lock` prefix. A lighter alternative is to declare `counter` as `volatile`: it
-> forces every access to go to memory, so each thread always sees the current value.
+void transfer(account& from, account& to, const int amount) {
+    if (from.balance() >= amount) {
+        from.withdraw(amount);
+        to.deposit(amount);
+    }
+}
+```
+
+> **Answer A:** Yes. Every member function of `account` locks the mutex, so a balance is never read and written at the
+> same time - there is no data race. And a program without data races has no race conditions, so `transfer` is
+> thread-safe. The mutex must be `mutable`, because `balance()` is `const` - and it is.
+
+> **Answer B:** No. Between `balance()` and `withdraw()`, another thread may withdraw from the same account - the check
+> is out of date when the money is taken, and the balance can drop below zero. Lock both mutexes for the whole
+> transfer, first the one of `from`, then the one of `to`, and do the check and both changes inside. That cannot
+> deadlock: a deadlock needs a thread that locks a mutex it already holds. And on a machine with a single core, both
+> versions are safe anyway - the threads take turns.
 
 - Go through both answers statement by statement: which ones are right, which are wrong?
-- Check them: the counter of the session with two threads, as Debug and as Release - and with `volatile int`. And the
-  machine code in Compiler Explorer.
+- Check them: two accounts with 100 each, and two threads, each with a million transfers of 1 to 50 in a random
+  direction. Count how often `from` is below zero after a transfer, and print the total at the end. Then B's version -
+  a member function, so that it reaches both mutexes - and then one with `std::scoped_lock`. Run each several times,
+  and on a single core, too: `taskset -c 0 ./program` (Linux; macOS cannot pin a program to a core).
+- What does `transfer(a, a, 10)` do in B's version - and with `std::scoped_lock`?
 - If you have an LLM at hand, ask it the same question. Does it make one of these mistakes?
 
 Our results: [answers](../docs/answers.md#ai-0x0a).
@@ -151,20 +168,14 @@ Our results: [answers](../docs/answers.md#ai-0x0a).
 
 Answers: [comprehension check 0x0a](../docs/answers.md#check-0x0a).
 
-- I can say what a thread has of its own and what it shares with the others - and show it with addresses.
+- I can say what a thread has of its own and what it shares with the others.
 - I can explain `thread_local`, and how the machine finds a thread's variable.
 - I can start threads with functions and lambdas, pass arguments and references, and join them.
-- I can explain what a `std::thread` object holds, and where the callable and its arguments go.
-- I know what it costs to start a thread, and when a thread pays off.
+- I can explain what a `std::thread` is.
 - I can explain why `++counter` loses updates with two threads - in the machine, on x86-64 and on ARM64.
-- I can explain why a data race is undefined behavior, and what the optimizer did with a racy loop and with a plain
-  flag.
-- I know why `volatile` is no protection between threads.
-- I can use `std::atomic`, and say what `++` on an atomic is in the machine.
-- I can protect data with a mutex - `lock_guard`, `unique_lock`, `scoped_lock` - and say what locking costs, with and
-  without competition.
-- I can explain cache lines and false sharing, and avoid false sharing.
-- I can explain a deadlock and two ways to avoid it.
-- I can wait with a condition variable and a predicate - and say why the predicate is needed.
+- I can explain why a data race is undefined behavior.
+- I can use `std::atomic`.
+- I can protect data with a mutex.
+- I can explain a deadlock.
+- I can wait with a condition variable and a predicate - and say why the predicate is needed. (follows)
 - I can get a result or an exception from another thread with `std::async` and `std::future`, or with a `std::promise`.
-- I can explain what a memory order is, and why x86-64 and ARM64 need different instructions for it.

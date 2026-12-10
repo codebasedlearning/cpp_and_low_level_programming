@@ -2,6 +2,8 @@
 
 /* ---- Preamble ----
  *
+ * This is under construction.
+ *
  * Teaching Focus
  * - Waiting by spinning - checking a flag in a loop - keeps a core busy for nothing: millions of checks.
  * - A condition variable lets a thread sleep until another one says that something changed. `wait` unlocks the mutex,
