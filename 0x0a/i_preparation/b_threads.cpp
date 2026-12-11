@@ -28,6 +28,17 @@ using std::chrono::milliseconds;
 
 namespace {
 
+    /* --- `count_hardware_threads` ---
+     * It gives the number of hardware threads, and only as a hint (maybe 0).
+     * This is not cores. It's the number of logical CPUs the operating system sees. With SMT/Hyper-Threading
+     * (most Intel and AMD CPUs) that's twice the cores.
+     */
+    void count_hardware_threads() {
+        print_function_header();
+
+        cout << ts() << " 1| hardware threads: " << std::thread::hardware_concurrency() << '\n';
+    }
+
     /* --- .`say_hello` --- A function for a thread. */
     void say_hello() {
         cout << ts() << " a| - hello from a thread, working for 1s" << "\n";
@@ -94,6 +105,7 @@ namespace {
 
 /* --- `main` --- */
 int main() {
+    count_hardware_threads();
     start_a_thread();
     start_racing();
 
