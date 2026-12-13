@@ -8,6 +8,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
+#include <regex>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -23,7 +25,7 @@ namespace aoc {
 
     using std::string, std::string_view, std::vector;
 
-    // Usually go with large ints - there is always an AoC problem using it
+    // usually go with large ints - there is always an AoC problem using it
     using Number = long long;
 
     using Lines = vector<string>;
@@ -80,7 +82,7 @@ namespace aoc {
         return value;
     }
 
-    // All integers in a text, with their signs - "B is +17,-161 from A" -> {17, -161}. A '+' or '-'
+    // all integers in a text, with their signs - "B is +17,-161 from A" -> {17, -161}. A '+' or '-'
     // right before a digit is always taken as the sign, also in a word like "x-1" -> {-1}
     inline vector<Number> numbersIn(const string_view text) {
         constexpr string_view digits{"0123456789"};
@@ -103,7 +105,7 @@ namespace aoc {
 
     // reading - from the bottom up: a file into a text, a text into lines, lines into blocks
 
-    // Is there a block `index`? If not, an error that says who asked - used by `readData` and `block`
+    // is there a block `index`? If not, an error that says who asked - used by `readData` and `block`
     inline void checkBlock(const Blocks& all, const std::size_t index, const string_view caller) {
         if (index >= all.size()) {
             throw std::out_of_range{string{caller} + ": the input has " + std::to_string(all.size())
@@ -111,7 +113,7 @@ namespace aoc {
         }
     }
 
-    // The whole file as it is, line endings included
+    // the whole file as it is
     inline string readText(const std::filesystem::path& path) {
         std::ifstream file{path, std::ios::binary};
         if (!file) {
@@ -120,7 +122,7 @@ namespace aoc {
         return string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
     }
 
-    // All lines of a text, without line endings - also without the `\r` of a Windows `\r\n`
+    // all lines of a text, without line endings
     inline Lines readLines(string_view text) {
         Lines result{};
         while (!text.empty()) {
@@ -135,7 +137,7 @@ namespace aoc {
         return result;
     }
 
-    // All blocks of a text. Blank lines separate blocks; leading, trailing or repeated ones make no empty blocks
+    // all blocks of a text, blank lines separate blocks
     inline Blocks readDataAsBlocks(const string_view text) {
         Blocks result{};
         bool inBlock{false};
@@ -157,16 +159,41 @@ namespace aoc {
         return readDataAsBlocks(string_view{readText(path)});
     }
 
-    // The first or only block of a text
+    // the first or only block of a text
     inline Lines readData(const string_view text) {
         Blocks all{readDataAsBlocks(text)};
         checkBlock(all, 0, "readData");
         return std::move(all.front());
     }
 
-    // The first or only block of a file
+    // the first or only block of a file
     inline Lines readData(const std::filesystem::path& path) {
         return readData(string_view{readText(path)});
+    }
+
+    // parsing a line with a regular expression - numbered as in the pattern: [0] the whole line, [1] the first group,
+    // ...; a group that did not take part is an empty text
+
+    // the groups, if the whole line matches - for several patterns, tried one after the other
+    [[nodiscard]] inline std::optional<vector<string>> tryCaptures(const string& line, const std::regex& pattern) {
+        std::smatch match{};
+        if (!std::regex_match(line, match, pattern)) {
+            return std::nullopt;
+        }
+        vector<string> groups{};
+        for (const auto& group : match) {
+            groups.push_back(group.str());
+        }
+        return groups;
+    }
+
+    // the groups - the whole line must match, else an error with the line in the message
+    [[nodiscard]] inline vector<string> captures(const string& line, const std::regex& pattern) {
+        auto groups{tryCaptures(line, pattern)};
+        if (!groups) {
+            throw std::invalid_argument{"captures: cannot read '" + line + "'"};
+        }
+        return std::move(*groups);
     }
 
 }

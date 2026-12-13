@@ -7,19 +7,13 @@
 // very unusual to provide infos on the goal just in text and not in the input file, so in some way
 // we simulate a second block (.extra)
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt", .part1 = 1657, .part2 = "30,40",
-           .extra = "2026; 1:47,30 2:29,59 3:56,35"},           // sample 0
-    Puzzle{.data = R"(
-7-8
-6-9,8
-1-4,6
-5-7,6,2
-9-2,4
-3-1
-8-3
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = 1657, .part2 = "30,40",
+           .extra = "2026; 1:47,30 2:29,59 3:56,35"}},          // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
 )"sv, .part1 = 6, .part2 = "12,22",
-      .extra = "7; 1:11,20 2:10,22 3:12,20"},                   // sample 1
+      .extra = "7; 1:11,20 2:10,22 3:12,20"}},                  // example 1
 };
 
 //---
@@ -30,23 +24,19 @@ using Grid = aoc::Grid<int>;
 // the graph's parsing is heavy: "6-9,8" - node 6 has the neighbours 9 and 8
 static Graph graphOf(const Lines& lines) {
     static const regex lineRe(R"(^\s*(\d+)\s*-\s*(\d+(?:\s*,\s*\d+)*)\s*$)");
-    static const regex numRe(R"(\d+)");
 
     Graph g;
     for (const auto& line : lines) {
-        smatch m;
-        if (!regex_match(line, m, lineRe)) {
-            throw std::invalid_argument{"invalid line: '" + line + "'"};
-        }
-        const int key{stoi(m[1].str())};
-        for (sregex_iterator it(m[2].first, m[2].second, numRe), end; it != end; ++it) {
-            g.addEdge(key, stoi(it->str()));
+        const auto group{captures(line, lineRe)};               // an error with the line, if it does not match
+        const int key{stoi(group[1])};
+        for (const Number neighbour : numbersIn(group[2])) {    // "9,8" -> 9, 8
+            g.addEdge(key, static_cast<int>(neighbour));
         }
     }
     return g;
 }
 
-// What the params of day06 say: the node to find, and three nodes whose places are known
+// the node to find, and three nodes whose places are known
 struct Extra {
     struct Anchor { int node; RC world; };   // "node 123 is at (x, y)": world = {y, x}
 
@@ -80,7 +70,7 @@ static pair<int, Graph::Nodes> deepestNodes(const Graph& g) {
     // collect deepest nodes (distance to border)
     int depth{-1};
     Graph::Nodes nodes;
-    for (const auto& [u, d] : aoc::distancesFrom(g, border)) {
+    for (const auto& [u, d] : aoc::distancesFromAll(g, border)) {     // from all border nodes at once
         if (d > depth) { depth = d; nodes.clear(); }  // new deepest layer
         if (d == depth) nodes.push_back(u);
     }
@@ -120,10 +110,9 @@ static Grid layoutGrid(const Graph& g) {
     return grid;
 }
 
-// Positions in the grid and points in the world are both an RC - for a world point (x, y): row = y, col = x.
-// The grid from `layoutGrid` lies in the world turned, maybe mirrored, and shifted - steps of length 1, no scaling.
+// for a world point (x, y): row = y, col = x.
 
-// the 8 ways a grid can lie: 4 turns, each also mirrored - applied to a step, not to the grid
+// 8 ways a grid can lie
 static RC oriented(const RC step, const int way) {
     RC turned{way < 4 ? step : RC{step.row, -step.col}};
     for (int i{0}; i < way % 4; ++i) {
@@ -171,22 +160,19 @@ static string part2(const pair<Grid, Extra>& gridExtra) {
 }
 
 /*
-AOC Day 6 – Sample 0
-Input   | 0.148208000ms
-Prepare | 4.388708000ms
-Part 1: 1657 | ok | 0.920500000ms
-Prep 2  | 1.596125000ms
-Part 2: 30,40 | ok | 0.023125000ms
+AOC Day 6 – I (input.txt)
+Input   | 0.149333000ms
+Prepare | 2.983333000ms
+Part 1: 1657 | ok | 0.765083000ms
+Prep 2  | 1.363708000ms
+Part 2: 30,40 | ok | 0.015792000ms
 */
 int main() {
-    constexpr auto day{6};
-    constexpr auto sample{0};
+    const Puzzle& puzzle{puzzles.pick(day_number, "I")};     // prepare2 needs its extra, too
 
-    puzzles[sample]
-        .intro(day, sample)
+    puzzle
         .prepare(graphOf)
-        .prepare2([](const Graph& g) { return pair{layoutGrid(g), extraOf(puzzles[sample].extra)}; })
+        .prepare2([&puzzle](const Graph& g) { return pair{layoutGrid(g), extraOf(puzzle.extra)}; })
         .solve(part1, part2);
-
     return 0;
 }

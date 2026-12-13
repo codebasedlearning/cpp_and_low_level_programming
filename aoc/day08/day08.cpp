@@ -4,14 +4,12 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt",
-           .part1 = "sgpnwrsgjdgpdrsg", .part2 = "wrrdpgjdnwgsgjdn"},   // sample 0
-    Puzzle{.data = R"(
-Seed: abcde
-Password start: 60
-Password length: 8
-)"sv, .part1 = "dceacbed", .part2 = "edebcaac"},                        // sample 1
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt",
+           .part1 = "sgpnwrsgjdgpdrsg", .part2 = "wrrdpgjdnwgsgjdn"}},  // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = "dceacbed", .part2 = "edebcaac"}},               // example 1
 };
 
 //---
@@ -101,19 +99,15 @@ static string part2(const Params& params) {
 }
 
 /*
-Input   | 0.045541000ms
-Prepare | 0.001000000ms
-Part 1: sgpnwrsgjdgpdrsg | ok | 0.000458000ms
-Part 2: wrrdpgjdnwgsgjdn | ok | 0.000709000ms
+AOC Day 8 – I (input.txt)
+Input   | 0.035084000ms
+Prepare | 0.000875000ms
+Part 1: sgpnwrsgjdgpdrsg | ok | 0.000500000ms
+Part 2: wrrdpgjdnwgsgjdn | ok | 0.000833000ms
 */
 int main() {
-    constexpr auto day{8};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .prepare(paramsOf)
         .solve(part1, part2);
-
     return 0;
 }

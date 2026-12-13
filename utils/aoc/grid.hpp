@@ -2,9 +2,15 @@
 
 #pragma once
 
+#include <array>
+#include <cassert>
 #include <compare>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <ostream>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -12,15 +18,15 @@
 #include <aoc/input.hpp>
 
 /*
- * A grid: rows x cols cells of any type
- * A `Board` is a grid of characters, made from the lines
+ * a grid: rows x cols cells of any type
+ * a `Board` is a grid of characters, made from the lines
  */
 
 namespace aoc {
 
     using std::size_t;
 
-    // A position - or a step from one position to another
+    // a position - or a step from one position to another
     struct RC {
         int row;
         int col;
@@ -44,6 +50,13 @@ namespace aoc {
         // the step turned by 90 degrees
         [[nodiscard]] constexpr RC turned() const { return {col, -row}; }
     };
+
+    // four directions as numbers - up, right, down, left, and as steps: `directions[d]`
+    inline constexpr int up{0}, right{1}, down{2}, left{3};
+    inline constexpr std::array<RC, 4> directions{{{-1, 0}, {0, 1}, {1, 0}, {0, -1}}};
+    constexpr int turnedRight(const int d) { return (d + 1) % 4; }
+    constexpr int opposite(const int d) { return (d + 2) % 4; }
+    constexpr int turnedLeft(const int d) { return (d + 3) % 4; }
 
     template <typename T>
     class Grid {
@@ -70,7 +83,7 @@ namespace aoc {
         [[nodiscard]] int rows() const { return rows_; }
         [[nodiscard]] int cols() const { return cols_; }
 
-        // no check - see `contains` and `is`
+        // no check in a release build - see `contains` and `is`; in a debug build, an `assert` stops at a wrong index
         const T& operator[](const int row, const int col) const { return cells_[index(row, col)]; }
         const T& operator[](const RC at) const { return (*this)[at.row, at.col]; }
         T& operator[](const int row, const int col) { return cells_[index(row, col)]; }
@@ -96,12 +109,17 @@ namespace aoc {
             return found;
         }
 
+        // all positions, row by row - a view: `for (const RC at : board.positions())`
+        [[nodiscard]] auto positions() const {
+            return std::views::iota(0, rows_ * cols_)
+                   | std::views::transform([cols = cols_](const int i) { return RC{i / cols, i % cols}; });
+        }
+
         // the cells around `at` that are on the grid: up, right, down, left - and with `diagonal` the corners, too
         [[nodiscard]] vector<RC> neighbours(const RC at, const bool diagonal = false) const {
-            static constexpr RC straight[]{{-1, 0}, {0, 1}, {1, 0}, {0, -1}};
             static constexpr RC corners[]{{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
             vector<RC> found{};
-            for (const RC step : straight) {
+            for (const RC step : directions) {
                 if (contains(at + step)) found.push_back(at + step);
             }
             if (diagonal) {
@@ -112,8 +130,23 @@ namespace aoc {
             return found;
         }
 
+        // row by row, one line each - characters side by side, anything else with a space in between
+        friend std::ostream& operator<<(std::ostream& os, const Grid& grid) {
+            for (int row{0}; row < grid.rows_; ++row) {
+                for (int col{0}; col < grid.cols_; ++col) {
+                    if (!std::same_as<T, char> && col > 0) {
+                        os << ' ';
+                    }
+                    os << grid[row, col];
+                }
+                os << '\n';
+            }
+            return os;
+        }
+
     private:
         [[nodiscard]] size_t index(const int row, const int col) const {
+            assert(row >= 0 && row < rows_ && col >= 0 && col < cols_ && "Grid: index off the grid");
             return static_cast<size_t>(row) * static_cast<size_t>(cols_) + static_cast<size_t>(col);
         }
 
@@ -124,4 +157,31 @@ namespace aoc {
 
     using Board = Grid<char>;
 
+    // for the searches in graph.hpp: the neighbors of a position that are on the board and no wall, e.g.
+    //      distancesFrom(openNeighbours(board), start)
+    // note: the function keeps a reference to board, it must live as long as the function is used
+    [[nodiscard]] inline auto openNeighbours(const Board& board, const char wall = '#') {
+        return [&board, wall](const RC at) {
+            vector<RC> open{};
+            for (const RC step : directions) {
+                if (const RC next{at + step}; board.contains(next) && board[next] != wall) {
+                    open.push_back(next);
+                }
+            }
+            return open;
+        };
+    }
+
 }
+
+// a hash for RC
+template <>
+struct std::hash<aoc::RC> {
+    std::size_t operator()(const aoc::RC at) const noexcept {
+        std::uint64_t x{(static_cast<std::uint64_t>(static_cast<std::uint32_t>(at.row)) << 32)
+                        | static_cast<std::uint32_t>(at.col)};
+        x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ULL;
+        x = (x ^ (x >> 27)) * 0x94D049BB133111EBULL;
+        return static_cast<std::size_t>(x ^ (x >> 31));
+    }
+};

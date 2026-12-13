@@ -4,19 +4,12 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt",
-           .part1 = "13317,17582", .part2 = "12080,15922"},     // sample 0
-    Puzzle{.data = R"(
-A is at 10606,13707
-B is +17,-161 from A
-C is -91,+60 from D
-E is at 10379,13888
-G is +0,-0 from H
-SHOVEL is between F and C
-F is at 9960,13817
-D is between E and B
-)"sv, .part1 = "10185,13797", .part2 = -1},                     // sample 1 - has no 'X'
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt",
+           .part1 = "13317,17582", .part2 = "12080,15922"}},    // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = "10185,13797", .part2 = -1}},                    // example 1 - has no 'X'
 };
 
 //---
@@ -38,16 +31,15 @@ static LocationInfo locationOf(const string& line) {
     static const regex at{R"(\s*(\w+) is at (-?\d+),(-?\d+)\s*)"};
     static const regex from{R"(\s*(\w+) is ([+-]?\d+),([+-]?\d+) from (\w+)\s*)"};
     static const regex between{R"(\s*(\w+) is between (\w+) and (\w+)\s*)"};
-    smatch m{};
-    const auto point{[&m] { return Point2D{.x = stod(m[3].str()), .y = stod(m[2].str())}; }};   // y,x
-    if (regex_match(line, m, at)) {
-        return {.name = m[1].str(), .where = LocationInfo::At{point()}};
+    const auto point{[](const vector<string>& g) { return Point2D{.x = stod(g[3]), .y = stod(g[2])}; }};    // y,x
+    if (const auto g{tryCaptures(line, at)}) {
+        return {.name = (*g)[1], .where = LocationInfo::At{point(*g)}};
     }
-    if (regex_match(line, m, from)) {
-        return {.name = m[1].str(), .where = LocationInfo::From{point(), m[4].str()}};
+    if (const auto g{tryCaptures(line, from)}) {
+        return {.name = (*g)[1], .where = LocationInfo::From{point(*g), (*g)[4]}};
     }
-    if (regex_match(line, m, between)) {
-        return {.name = m[1].str(), .where = LocationInfo::Between{m[2].str(), m[3].str()}};
+    if (const auto g{tryCaptures(line, between)}) {
+        return {.name = (*g)[1], .where = LocationInfo::Between{(*g)[2], (*g)[3]}};
     }
     throw std::invalid_argument{"not a location: '" + line + "'"};
 }
@@ -97,34 +89,28 @@ static string rowCol(const Point2D p) {
     return format("{},{}", std::lround(p.y), std::lround(p.x));
 }
 
-// finding the necessary locations by building a dependency graph and solving it
-// also works - but only for part 1...
+// building a dependency graph and solving it also works - but only for part 1...
 static string part1(const LocationInfos& locations) {
     return rowCol(findTargetLocation(locations, "SHOVEL"));
 }
 
-// note 'X' is not given on the left side, so we have to build up a system of linear equations
-// and solve it for 'X'; moreover, we have more unknowns than equations, but this is no problem
-// for Gauss-Jordan here and as long as 'X' can be computed, everything is fine
+// 'X' is not given on the left side => system of linear equations, solve it for 'X';
+// note: we have more unknowns than equations, but this is no problem for Gauss-Jordan
+// and as long as 'X' can be computed, everything is fine
 static string part2(const LocationInfos& locations) {
     return rowCol(findTargetLocation(locations, "X"));
 }
 
 /*
-AOC Day 7 – Sample 0
-Input   | 0.138000000ms
-Prepare | 1.765584000ms
-Part 1: 13317,17582 | ok | 4.421208000ms
-Part 2: 12080,15922 | ok | 4.764916000ms
+AOC Day 7 – I (input.txt)
+Input   | 0.142000000ms
+Prepare | 1.992208000ms
+Part 1: 13317,17582 | ok | 5.192083000ms
+Part 2: 12080,15922 | ok | 5.097375000ms
  */
 int main() {
-    constexpr auto day{7};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .prepare([](const Lines& lines) { return lines | transform(locationOf) | to<vector>(); })
         .solve(part1, part2);
-
     return 0;
 }

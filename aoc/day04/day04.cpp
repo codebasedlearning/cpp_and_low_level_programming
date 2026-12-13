@@ -4,32 +4,13 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt", .part1 = 7936, .part2 = 1532},   // sample 0
-    Puzzle{.data = R"(
-rgbrgbrgbr
-?rv
-o??v???y
-??bg?v??
-??b?????
-???
-)"sv, .part1 = 16, .part2 = -1},            // sample 1, part 1 | 3 2 5 ovyvo 4 1 1
-    Puzzle{.data = R"(
-rro??
-?g
-?g???
-??r?????
-??g?
-??
-yy?v?o
-???v
-b?g??
-?y??v?or
-????r?o
-??
-?????
-?r??v?r
-)"sv, .part1 = -1, .part2 = 16},            // sample 2, part 2
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = 7936, .part2 = 1532}},   // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = 16, .part2 = -1}},                               // example 1, part 1 | 3 2 5 ovyvo 4 1 1
+    {"E2", {.file = data_dir / "input_sample2.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 16}},                               // example 2, part 2
 };
 
 //---
@@ -63,20 +44,15 @@ static Number part2(const string& code) {
 }
 
 /*
-AOC Day 4 – Sample 0
-Input   | 0.219041000ms
-Part 1: 7936 | ok | 0.123708000ms
-Prep 2  | 0.040625000ms
-Part 2: 1532 | ok | 0.164833000ms
+AOC Day 4 – I (input.txt)
+Input   | 0.218459000ms
+Part 1: 7936 | ok | 0.118292000ms
+Prep 2  | 0.040666000ms
+Part 2: 1532 | ok | 0.168000000ms
 */
 int main() {
-    constexpr auto day{4};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .prepare2([](const Lines& lines) { return lines | join | to<string>(); })
         .solve(part1, part2);
-
     return 0;
 }

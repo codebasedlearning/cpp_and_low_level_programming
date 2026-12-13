@@ -4,43 +4,19 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt", .part1 = 380, .part2 = 1980},    // sample 0
-    Puzzle{.data = R"(
-#..#
-.##.
-.##.
-#..#
-)"sv, .part1 = 2, .part2 = -1},             // sample 1, part 1
-    Puzzle{.data = R"(
-#####
-#####
-#####
-#####
-#####
-)"sv, .part1 = 30, .part2 = -1},            // sample 2, part 1
-    Puzzle{.data = R"(
-.#...
-....#
-.....
-#....
-...#.)"sv, .part1 = -1, .part2 = 1},        // sample 3, part 2
-    Puzzle{.data = R"(
-#.###
-.##.#
-##.##
-.#.#.
-.##.#
-)"sv, .part1 = -1, .part2 = 5},             // sample 4, part 2
-    Puzzle{.data = R"(
-#######
-#######
-#######
-#######
-#######
-#######
-#######
-)"sv, .part1 = -1, .part2 = 196},           // sample 5, part 2
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = 380, .part2 = 1980}},   // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = 2, .part2 = -1}},                                // example 1, part 1
+    {"E2", {.file = data_dir / "input_sample2.txt", .text = R"(
+)"sv, .part1 = 30, .part2 = -1}},                               // example 2, part 1
+    {"E3", {.file = data_dir / "input_sample3.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 1}},                                // example 3, part 2
+    {"E4", {.file = data_dir / "input_sample4.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 5}},                                // example 4, part 2
+    {"E5", {.file = data_dir / "input_sample5.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 196}},                              // example 5, part 2
 };
 
 //---
@@ -74,20 +50,15 @@ static Number part2(const Board& board) {
 }
 
 /*
-AOC Day 3 – Sample 0
-Input   | 0.106792000ms
-Prepare | 0.012000000ms
-Part 1: 380 | ok | 1.132917000ms
-Part 2: 1980 | ok | 3.119750000ms
+AOC Day 3 – I (input.txt)
+Input   | 0.102667000ms
+Prepare | 0.013875000ms
+Part 1: 380 | ok | 1.198042000ms
+Part 2: 1980 | ok | 2.502417000ms
 */
 int main() {
-    constexpr auto day{3};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .prepare([](const Lines& lines) { return Board{lines}; })
         .solve(part1, part2);
-
     return 0;
 }

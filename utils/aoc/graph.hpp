@@ -2,17 +2,21 @@
 
 #pragma once
 
+#include <concepts>
 #include <cstddef>
+#include <functional>
 #include <map>
+#include <optional>
 #include <queue>
 #include <ranges>
 #include <set>
+#include <type_traits>
+#include <unordered_map>
 #include <utility>
 #include <vector>
+#include <aoc/input.hpp>
 
-/*
- * A graph: nodes of any ordered type - int, string, RC - and who is a neighbor of whom.
- */
+// a graph: nodes of any ordered type - int, string, RC
 
 namespace aoc {
 
@@ -54,9 +58,9 @@ namespace aoc {
         }
     }
 
-    // breadth-first
+    // breadth-first, from several starts at once
     template <typename G, typename Node>
-    map<Node, int> distancesFrom(const G& g, const vector<Node>& starts) {
+    map<Node, int> distancesFromAll(const G& g, const vector<Node>& starts) {
         map<Node, int> steps{};
         queue<Node> next{};
         for (const Node& s : starts) {
@@ -76,9 +80,95 @@ namespace aoc {
         return steps;
     }
 
+    // breadth-first, from one start
     template <typename G, typename Node>
-    std::map<Node, int> distancesFrom(const G& g, const Node& start) {
-        return distancesFrom(g, std::vector<Node>{start});
+    map<Node, int> distancesFrom(const G& g, const Node& start) {
+        return distancesFromAll(g, vector<Node>{start});
+    }
+
+    // a node to an unordered_map
+    template <typename T>
+    concept StdHashable = requires(const T& value) {
+        { std::hash<T>{}(value) } -> std::convertible_to<size_t>;
+    };
+    template <typename T>
+    concept Hashable = StdHashable<T> || (std::ranges::input_range<T> && StdHashable<std::ranges::range_value_t<T>>);
+
+    struct Hash {
+        template <Hashable T>
+        size_t operator()(const T& value) const {
+            if constexpr (StdHashable<T>) {
+                return std::hash<T>{}(value);
+            } else {
+                size_t h{0x9E3779B97F4A7C15ULL};                // combined element by element (as in boost)
+                for (const auto& element : value) {
+                    const size_t e{std::hash<std::ranges::range_value_t<T>>{}(element)};
+                    h ^= e + 0x9E3779B97F4A7C15ULL + (h << 6) + (h >> 2);
+                }
+                return h;
+            }
+        }
+    };
+
+    // no estimate: A* without one is Dijkstra
+    struct NoEstimate {
+        template <typename Node>
+        constexpr Number operator()(const Node&) const { return 0; }
+    };
+
+    namespace detail {
+
+        // the costs so far: in an unordered_map if the node can be hashed, else in a map
+        template <typename Node>
+        using Costs = std::conditional_t<Hashable<Node>, std::unordered_map<Node, Number, Hash>, map<Node, Number>>;
+
+        // the nodes in the order of "costs so far + estimate"; stops at the first goal taken from the queue - or, if
+        // there is none, when all nodes that can be reached are done
+        template <typename Next, typename Node, typename IsGoal, typename Estimate>
+        std::optional<Number> search(const Next& next, const Node& start, const IsGoal& isGoal,
+                                     const Estimate& estimate, Costs<Node>& costs) {
+            using Entry = std::pair<Number, Node>;              // costs so far + estimate, and the node
+            const auto later{[](const Entry& a, const Entry& b) { return a.first > b.first; }};   // only the priority
+            std::priority_queue<Entry, vector<Entry>, decltype(later)> pending{later};
+            costs[start] = 0;
+            pending.emplace(estimate(start), start);
+            while (!pending.empty()) {
+                const auto [priority, at]{pending.top()};
+                pending.pop();
+                const Number done{costs.at(at)};
+                if (priority != done + estimate(at)) {
+                    continue;                                   // an old entry - the node was reached cheaper since
+                }
+                if (isGoal(at)) {
+                    return done;
+                }
+                for (auto&& [to, cost] : next(at)) {
+                    const Number via{done + static_cast<Number>(cost)};
+                    if (const auto known{costs.find(to)}; known == costs.end() || via < known->second) {
+                        costs.insert_or_assign(to, via);
+                        pending.emplace(via + estimate(to), to);
+                    }
+                }
+            }
+            return std::nullopt;
+        }
+
+    }
+
+    // A* - and Dijkstra
+    template <typename Next, typename Node, typename IsGoal, typename Estimate = NoEstimate>
+    std::optional<Number> shortestPath(const Next& next, const Node& start, const IsGoal& isGoal,
+                                       const Estimate& estimate = {}) {
+        detail::Costs<Node> costs{};
+        return detail::search(next, start, isGoal, estimate, costs);
+    }
+
+    // Dijkstra to every node that can be reached
+    template <typename Next, typename Node>
+    detail::Costs<Node> costsFrom(const Next& next, const Node& start) {
+        detail::Costs<Node> costs{};
+        static_cast<void>(detail::search(next, start, [](const Node&) { return false; }, NoEstimate{}, costs));
+        return costs;
     }
 
 }

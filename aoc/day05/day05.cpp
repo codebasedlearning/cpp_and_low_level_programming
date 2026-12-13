@@ -4,11 +4,11 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt", .part1 = 20946, .part2 = 38466243},    // sample 0
-    Puzzle{.data = R"(
-[9] [*9] [/2] [1->9] [oct] [bksp]
-)"sv, .part1 = 4268, .part2 = 35332647},    // sample 1, part 1
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = 20946, .part2 = 38466243}},   // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = 4268, .part2 = 35332647}},                       // example 1, part 1
 };
 
 //---
@@ -43,24 +43,23 @@ static Operation opOf(const string& token) {
             return display;
         };
     }
-    smatch m{};
-    if (regex_match(token, m, append)) {
-        return [digits = m[1].str()](const string& display) {
+    if (const auto g{tryCaptures(token, append)}) {
+        return [digits = (*g)[1]](const string& display) {
             return ifFits(display == "0" ? digits : display + digits, display);
         };
     }
-    if (regex_match(token, m, times)) {
-        return [n = stoll(m[1].str())](const string& display) {
+    if (const auto g{tryCaptures(token, times)}) {
+        return [n = stoll((*g)[1])](const string& display) {
             return ifFits(to_string(stoll(display) * n), display);
         };
     }
-    if (regex_match(token, m, divide)) {
-        return [n = stoll(m[1].str())](const string& display) {
+    if (const auto g{tryCaptures(token, divide)}) {
+        return [n = stoll((*g)[1])](const string& display) {
             return ifFits(to_string(stoll(display) / n), display);
         };
     }
-    if (regex_match(token, m, replace)) {
-        return [from = m[1].str(), to = m[2].str()](string display) {
+    if (const auto g{tryCaptures(token, replace)}) {
+        return [from = (*g)[1], to = (*g)[2]](string display) {
             for (size_t pos{display.find(from)}; pos != string::npos; pos = display.find(from, pos + to.size())) {
                 display.replace(pos, from.size(), to);
             }
@@ -112,21 +111,16 @@ static Number part2(const Operations& ops) {
 }
 
 /*
-AOC Day 5 – Sample 0
-Input   | 0.032292000ms
-Prepare | 0.029666000ms
-Part 1: 20946 | ok | 0.018375000ms
-Part 2: 38466243 | ok | 3.508209000ms
+AOC Day 5 – I (input.txt)
+Input   | 0.032833000ms
+Prepare | 0.033000000ms
+Part 1: 20946 | ok | 0.019917000ms
+Part 2: 38466243 | ok | 3.955417000ms
 */
 int main() {
-    constexpr auto day{5};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .input([](const Lines& lines) { return lines | line(0); })
         .prepare(opsOf)
         .solve(part1, part2);
-
     return 0;
 }

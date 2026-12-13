@@ -51,6 +51,16 @@ namespace aoc {
     };
     constexpr BlockFn block(const std::size_t index) { return BlockFn{index}; }
 
+    // All blocks of the input - `puzzle.input(blocks)` is the short form of `input([](Blocks all) { return all; })`.
+    // As a piece, `all | blocks` is `all` itself: there is nothing to select, but a chain reads as with `block(i)`
+    struct BlocksFn {
+        Blocks operator()(Blocks all) const { return all; }    // takes no `Lines`: so `input` reads all blocks
+
+        friend Blocks operator|(Blocks&& all, const BlocksFn) { return std::move(all); }
+        friend const Blocks& operator|(const Blocks& all, const BlocksFn) { return all; }
+    };
+    inline constexpr BlocksFn blocks{};
+
     // Line `index` of a block - as `block`, one level down
     struct LineFn {
         std::size_t index;
@@ -198,5 +208,19 @@ namespace aoc {
         }
     };
     inline constexpr SumFn sum{};
+
+    // the same with `*`, starting at 1 - e.g. the product of the results of several boards
+    struct ProductFn : Pipeable<ProductFn> {
+        template <std::ranges::input_range R>
+            requires std::integral<std::ranges::range_value_t<R>>
+        Number operator()(R&& range) const {
+            Number total{1};
+            for (auto&& element : range) {
+                total *= static_cast<Number>(element);
+            }
+            return total;
+        }
+    };
+    inline constexpr ProductFn product{};
 
 }

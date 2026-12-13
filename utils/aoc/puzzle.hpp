@@ -4,10 +4,14 @@
 
 #include <chrono>
 #include <concepts>
+#include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <initializer_list>
 #include <iostream>
+#include <map>
 #include <ranges>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -19,8 +23,12 @@
  * A puzzle, e.g.
  *      puzzle.input([](const Lines& all) { return all | line(0); }).solve(part1, part2);
  *      puzzle.input([](Blocks all) { return std::move(all) | block(1); }).prepare(...).solve(part1, part2);
+ *      puzzle.input(blocks).prepare([](const Blocks& all) { ... }).solve(part1, part2);     // all blocks
  *      puzzle.prepare([](Lines all) { return Board{std::move(all)}; }).solve(part1, part2);
  *      puzzle.solve(part1, part2);
+ *
+ * A day has its puzzles by key - "I" the input, "E1" example 1, ... - and picks one, see `Puzzles`:
+ *      puzzles.pick(day_number, "E1").solve(part1, part2);
  *
  * If the parts need different data, each can get a preparation of its own - on top of the common one, if any:
  *      puzzle.prepare(codesOf).prepare2([](const Codes& c) { return gridOf(c); }).solve(part1, part2);
@@ -35,10 +43,17 @@ namespace aoc {
     template <typename Data, typename Prepare1 = NoPrepare, typename Prepare2 = NoPrepare>
     struct Prepared;
 
-    // An expected answer: a number or a text - `.part1 = 1657`, `.part2 = "47,30"`; -1 while unknown
-    using Answer = std::variant<Number, std::string>;
+    // no answer known yet: the part runs, and its answer is shown with a '?' - `.part1 = unknown`
+    struct Unknown {
+        bool operator==(const Unknown&) const = default;
+    };
+    inline constexpr Unknown unknown{};
 
-    [[nodiscard]] inline bool unknown(const Answer& expected) {
+    // an expected answer: a number or a text - `.part1 = 1657`, `.part2 = "47,30"` - or `unknown`, or -1: the part is
+    // skipped, e.g. for an example that is only meant for the other part
+    using Answer = std::variant<Number, std::string, Unknown>;
+
+    [[nodiscard]] inline bool skipped(const Answer& expected) {
         return std::holds_alternative<Number>(expected) && std::get<Number>(expected) == -1;
     }
 
@@ -56,7 +71,13 @@ namespace aoc {
     }
 
     inline std::ostream& operator<<(std::ostream& os, const Answer& answer) {
-        std::visit([&os](const auto& value) { os << value; }, answer);
+        std::visit([&os](const auto& value) {
+            if constexpr (std::same_as<std::remove_cvref_t<decltype(value)>, Unknown>) {
+                os << '?';
+            } else {
+                os << value;
+            }
+        }, answer);
         return os;
     }
 
@@ -64,23 +85,59 @@ namespace aoc {
         // a text - the example of a puzzle - or a file
         using Source = std::variant<string_view, std::filesystem::path>;
 
-        Source data;
+        Source data{};                                          // the data as it is - or a file and a text:
+        std::filesystem::path file{};                           // the file, if it exists - not in the repository
+        string_view text{};                                     // else the text, e.g. an example pasted into the code
         Answer part1;
         Answer part2;
         string extra{};
 
-        [[nodiscard]] Puzzle intro(const size_t day, const size_t sample) const {
-            std::cout << "AOC Day " << day << " – Sample " << sample << '\n';
+        // the header with the key and where the data comes from - "AOC Day 2 – E1 (input_sample1.txt)". If there is
+        // no data, the reason instead, and the program ends: a missing file or an empty example is no crash.
+        [[nodiscard]] const Puzzle& intro(const int day, const string_view key) const {
+            try {
+                const Source from{source()};
+                const auto* const path{std::get_if<std::filesystem::path>(&from)};
+                std::cout << "AOC Day " << day << " – " << key << " ("
+                          << (path != nullptr ? path->filename().string() : "text") << ")\n";
+            } catch (const std::runtime_error& e) {
+                std::cout << "AOC Day " << day << " – " << key << ": " << e.what() << std::endl;
+                std::exit(EXIT_FAILURE);
+            }
             return *this;
         }
+
+        // Where the data comes from: the file, if it is set and exists, else the text - and without both, `data`.
+        // If there is nothing to read, an error that says what to do.
+        [[nodiscard]] Source source() const {
+            const bool hasFile{!file.empty()};
+            const bool hasText{text.data() != nullptr};         // set - maybe only to an empty raw string
+            if (hasFile && std::filesystem::exists(file)) {
+                return file;
+            }
+            if (hasText && text.find_first_not_of(whitespace) != string_view::npos) {
+                return text;
+            }
+            if (hasFile) {
+                const string name{(file.parent_path().filename() / file.filename()).string()};
+                throw std::runtime_error{hasText ? "no " + name + ", and the example is empty"
+                                                       + " - paste it from the puzzle text"
+                                                 : "no " + name + " - put your puzzle input there"};
+            }
+            if (hasText) {
+                throw std::runtime_error{"the example is empty - paste it from the puzzle text"};
+            }
+            return data;
+        }
+
         // the first or only block of the data - `visit` picks the readData for a text or a file
         [[nodiscard]] Lines read() const {
-            return std::visit([](const auto& s) { return readData(s); }, data);
+            return std::visit([](const auto& s) { return readData(s); }, source());
         }
 
         // all blocks of the data
         [[nodiscard]] Blocks readBlocks() const {
-            return std::visit([](const auto& s) { return readDataAsBlocks(s); }, data);
+            return std::visit([](const auto& s) { return readDataAsBlocks(s); }, source());
         }
 
         // step 1: reads the data and selects what is needed - `select` takes the lines of the first block or, if
@@ -151,17 +208,21 @@ namespace aoc {
             std::cout << step << " | " << std::format("{:.9f}", elapsed.count()) << "ms\n";
         }
 
-        // runs `solve` on `input`, measures it, and reports - skipped if the expected answer is unknown
+        // runs `solve` on `input`, measures it, and reports - skipped for -1; for `unknown`, the answer with a '?'
         template <typename Input, typename Solve>
         static bool check(const string_view part, const Input& input, Solve solve, const Answer& expected) {
-            if (unknown(expected)) {
+            if (skipped(expected)) {
                 return true;
             }
             const auto start{std::chrono::steady_clock::now()};
             const auto answer{solve(input)};                        // a number or a text, see `matches`
             const std::chrono::duration<double, std::milli> elapsed{std::chrono::steady_clock::now() - start};
-            const bool ok{matches(answer, expected)};
             std::cout << part << ": " << answer;
+            if (std::holds_alternative<Unknown>(expected)) {
+                std::cout << " | ? | " << std::format("{:.9f}", elapsed.count()) << "ms\n";
+                return true;                                        // nothing to compare with - not wrong
+            }
+            const bool ok{matches(answer, expected)};
             if (ok) {
                 std::cout << " | ok | " << std::format("{:.9f}", elapsed.count()) << "ms\n";
             } else {
@@ -171,6 +232,53 @@ namespace aoc {
         }
     };
 
+
+    // The puzzles of a day by key - "I" the input, "E1" example 1, ... - a map, but one that does not drop a key given
+    // twice without a word, and that says which keys there are if one is missing:
+    //      const Puzzles puzzles{{"I", {.file = data_dir / "input.txt", .part1 = 42, .part2 = unknown}}, ...};
+    //      puzzles.pick(day_number, "E1").solve(part1, part2);
+    class Puzzles {
+    public:
+        Puzzles(const std::initializer_list<std::pair<const string_view, Puzzle>> entries) {
+            for (const auto& entry : entries) {
+                if (!byKey_.insert(entry).second) {
+                    throw std::invalid_argument{"Puzzles: \"" + string{entry.first} + "\" is there twice"};
+                }
+            }
+        }
+
+        // the puzzle with this key, after its header - "AOC Day 2 – E1 (input_sample1.txt)"; for a missing key, or
+        // if there is no data, the reason instead, and the program ends
+        [[nodiscard]] const Puzzle& pick(const int day, const string_view key) const {
+            const auto it{byKey_.find(key)};
+            if (it == byKey_.end()) {
+                std::cout << "AOC Day " << day << " – " << missing(key) << std::endl;
+                std::exit(EXIT_FAILURE);
+            }
+            return it->second.intro(day, key);
+        }
+
+        // the puzzle with this key, without a word - e.g. for its `extra` - else an error that lists the keys
+        [[nodiscard]] const Puzzle& at(const string_view key) const {
+            const auto it{byKey_.find(key)};
+            if (it == byKey_.end()) {
+                throw std::invalid_argument{missing(key)};
+            }
+            return it->second;
+        }
+
+    private:
+        std::map<string_view, Puzzle> byKey_;
+
+        // 'no "E9" - there are E1, E2, I' - in the map's order
+        [[nodiscard]] string missing(const string_view key) const {
+            string keys{};
+            for (const auto& [k, puzzle] : byKey_) {
+                keys += (keys.empty() ? "" : ", ") + string{k};
+            }
+            return "no \"" + string{key} + "\" - there are " + keys;
+        }
+    };
 
     // the result of a step: its data, owned, and the puzzle with the expected answers - and, if a part needs data of
     // its own, the preparation for it, which runs only in `solve`
@@ -220,7 +328,7 @@ namespace aoc {
             if constexpr (std::same_as<Prepare, NoPrepare>) {
                 return Puzzle::check(part, data, solve, expected);
             } else {
-                if (unknown(expected)) {
+                if (skipped(expected)) {
                     return true;                                    // skipped: not even prepared
                 }
                 using Owned = std::remove_cvref_t<std::invoke_result_t<const Prepare&, const Data&>>;

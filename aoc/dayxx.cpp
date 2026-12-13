@@ -4,36 +4,27 @@
 
 //---
 
-const array puzzles{
-    //Puzzle{.data = data_dir / "input.txt", .part1 = 380, .part2 = 1980},    // sample 0
-    Puzzle{.data = R"(
-#..#
-.##.
-.##.
-#..#
-)"sv, .part1 = 2, .part2 = -1},             // sample 1, part 1
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = unknown, .part2 = unknown}},   // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = unknown, .part2 = unknown}},                     // example 1 - answers shown with '?'
 };
 
 //---
 
 // ...
-static Number part1(const Lines& lines) {
+static Number part1(const Lines& /*lines*/) {
     return 0;
 }
 
 // ...
-static Number part2(const Lines& lines) {
+static Number part2(const Lines& /*lines*/) {
     return 0;
 }
 
 int main() {
-    constexpr auto day{3};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day,sample)
-        .prepare([](Lines lines) { return lines; })
+    puzzles.pick(day_number, "E1")
         .solve(part1, part2);
-
     return 0;
 }

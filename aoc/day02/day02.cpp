@@ -4,20 +4,17 @@
 
 //---
 
-const array puzzles{
-    Puzzle{.data = data_dir / "input.txt", .part1 = 3625, .part2 = 6007},
-    Puzzle{.data = R"(
-obbvb
- )"sv, .part1 = 16, .part2 = -1},           // example 1, part 1
-    Puzzle{.data = R"(
-roygbv
- )"sv, .part1 = 11, .part2 = -1},           // example 2, part 1
-    Puzzle{.data = R"(
-rybryb
- )"sv, .part1 = -1, .part2 = 32},           // example 3, part 2
-    Puzzle{.data = R"(
-vrvbvg
- )"sv, .part1 = -1, .part2 = 33},           // example 4, part 2
+// for the structure and details, see the README
+const Puzzles puzzles{
+    {"I", {.file = data_dir / "input.txt", .part1 = 3625, .part2 = 6007}},   // puzzle input
+    {"E1", {.file = data_dir / "input_sample1.txt", .text = R"(
+)"sv, .part1 = 16, .part2 = -1}},                               // example 1, part 1
+    {"E2", {.file = data_dir / "input_sample2.txt", .text = R"(
+)"sv, .part1 = 11, .part2 = -1}},                               // example 2, part 1
+    {"E3", {.file = data_dir / "input_sample3.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 32}},                               // example 3, part 2
+    {"E4", {.file = data_dir / "input_sample4.txt", .text = R"(
+)"sv, .part1 = -1, .part2 = 33}},                               // example 4, part 2
 };
 
 //---
@@ -74,19 +71,14 @@ static Number part2(const string_view program) {
 }
 
 /*
-AOC Day 2 – Sample 0
-Input   | 0.041250000ms
-Part 1: 3625 | ok | 0.000375000ms
-Part 2: 6007 | ok | 0.016709000ms
+AOC Day 2 – I (input.txt)
+Input   | 0.031041000ms
+Part 1: 3625 | ok | 0.000334000ms
+Part 2: 6007 | ok | 0.015583000ms
 */
 int main() {
-    constexpr auto day{2};
-    constexpr auto sample{0};
-
-    puzzles[sample]
-        .intro(day, sample)
+    puzzles.pick(day_number, "I")
         .input([](const Lines& lines) { return lines | line(0); })
         .solve(part1, part2);
-
     return 0;
 }
