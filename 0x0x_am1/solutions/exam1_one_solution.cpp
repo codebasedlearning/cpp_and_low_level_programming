@@ -79,7 +79,7 @@ public:
     //  - neuer oder veränderter Vektor geholt und eingefügt 4P
     //  - Rückgabe korrekt 1P
     // temp. Obj. beim Holen geduldet, dann Einfügen notwendig
-    index_type add(index_type id, const vector_type& data ) {
+    index_type add(const index_type id, const vector_type& data ) {
         if (id>max_id)
             throw runtime_error("id too large");
 
@@ -103,7 +103,11 @@ public:
     //  - Rückgabe (end(),.second) korrekt 5P
     //  - [[nodiscard]] optional
     //  - return map[id]; funktioniert wg. const nicht
-    [[nodiscard]] vector_type get(index_type id) const {
+    [[nodiscard]] vector_type get(const index_type id) const {
+        // ok?
+        // if (map.find(id) == map.end()) return {};
+        // return map.at(id);
+
         const auto it{map.find(id)};
         return (it!=map.end()) ? it->second : vector_type{}; // or (*it).second
     }
