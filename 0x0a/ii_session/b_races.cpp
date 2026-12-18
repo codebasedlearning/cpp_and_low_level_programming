@@ -37,10 +37,8 @@ namespace {
 
     /* --- .`add_up` --- Adds n times `inc`. */
     void add_up(long long inc, long long& result) {
-        long long sum{0};
         for (int i{1}; i <= n; ++i) {
             result += inc;
-            sum += inc;
         }
     }
 
@@ -74,10 +72,8 @@ namespace {
 
     /* --- .`add_atomic_up` --- Adds n times `inc`. */
     void add_atomic_up(long long inc, std::atomic<long long>& result) {
-        long long sum{0};
         for (int i{1}; i <= n; ++i) {
             result += inc;
-            sum += inc;
         }
     }
 
@@ -107,11 +103,9 @@ namespace {
 
     /* --- .`add_locked_up` --- Adds n times `inc`. */
     void add_locked_up(long long inc, long long& result) {
-        long long sum{0};
         for (int i{1}; i <= n; ++i) {
             const std::lock_guard lock{guard};
             result += inc;
-            sum += inc;
         }
     }
 

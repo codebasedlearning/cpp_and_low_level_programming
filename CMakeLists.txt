@@ -22,8 +22,7 @@ add_subdirectory(0x07)
 add_subdirectory(0x08)
 add_subdirectory(0x09)
 add_subdirectory(0x0a)
-#add_subdirectory(0x0b)
-#add_subdirectory(0x0c)
+add_subdirectory(0x0x_am1)
 
 # Advent of Code - needs a recent C++23 library; comment out if not available
 add_subdirectory(aoc)
